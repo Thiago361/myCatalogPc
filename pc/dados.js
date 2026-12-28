@@ -14,7 +14,7 @@ var Tmdb = {
       var json = null;
       if (x.status === 200) try { json = JSON.parse(x.responseText); } catch (e) { json = null; }
       if (json) { ok(json); return; }
-      if (fail) fail(x.status === 401 ? 'O TMDB recusou o token. Confira o .env.'
+      if (fail) fail(x.status === 401 ? 'O TMDB recusou o token. Confira em Conta, players e backup.'
         : x.status === 429 ? 'Muitas consultas ao TMDB. Aguarde um pouco.'
         : x.status && x.status !== 200 ? 'O TMDB respondeu com erro ' + x.status + '.'
         : 'Sem conexão com o TMDB. Confira a internet.');

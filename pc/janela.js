@@ -42,7 +42,7 @@ function windowPanel() {
     el.replaceChildren(preview, h('div.cap', {}, 'Formato da janela'), group('Formato', SHAPES, v => v === shape, v => { shape = v; apply(); }),
       h('div.cap', {}, 'Tamanho'), group('Tamanho', SIZES, near, v => { pct = v; apply(); }), range,
       h('label.check', {}, clips, h('span', {}, 'Prévias no Início', h('small', {}, 'Toca o trailer, sem som, após alguns segundos'))),
-      h('button.opt', { type: 'button', onclick: () => { closePopup(); settings(false); } }, 'Conta e player'), updateButton(), h('p.muted.version', {}, 'Versão ' + desktop.versao));
+      h('button.opt', { type: 'button', onclick: () => { closePopup(); settings(false); } }, 'Conta, players e backup'), updateButton(), h('p.muted.version', {}, 'Versão ' + desktop.versao));
     if (popup && popup.el === el) placePopup();
   }
   el.redraw = () => { pct = currentPct(shape); draw(); };

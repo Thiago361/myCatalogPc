@@ -8,7 +8,7 @@ const bad = [], T0 = Date.now(); let total = 0, proc;
 async function start() {
   try { fs.unlinkSync(path.join(data, 'DevToolsActivePort')); } catch {}
   const port = 9300 + Math.floor(Math.random() * 500);
-  proc = spawn(exe, [...(process.argv[2] ? [] : [root]), '--remote-debugging-port=' + port, '--mute-audio', '--disable-features=CalculateNativeWinOcclusion'], { stdio: 'ignore', env: { ...process.env, CATALOGO_DADOS: data } });
+  proc = spawn(exe, [...(process.argv[2] ? [] : [root]), '--remote-debugging-port=' + port, '--mute-audio', '--disable-features=CalculateNativeWinOcclusion'], { stdio: 'ignore', env: { ...process.env, CATALOGO_DADOS: data, CATALOGO_BACKUP: path.join(data, 'copia.json') } });
   let t; for (let i = 0; i < 100 && !t; i++) { await sleep(150); try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page' && /index\.html/.test(x.url)); } catch {} }
   if (!t) throw new Error('o programa não abriu');
   const ws = new WebSocket(t.webSocketDebuggerUrl), w = new Map(); let n = 0;
@@ -46,6 +46,11 @@ async function start() {
   await a.until(`CONFIG.players.length===1&&CONFIG.players[0].movie===${JSON.stringify(secret.movie)}&&CONFIG.players[0].tv===''`, 'vale o que foi salvo');
   await a.js("settings(false)"); await a.js("[].find.call(document.querySelectorAll('.form .link'),function(b){return /padrão/.test(b.textContent)}).click()"); await a.until("document.querySelectorAll('.field input')[1].value==='https://padrao.exemplo/f/{id}'", 'voltar ao padrão'); await a.js('back()');
   await a.js("play({type:'movie',id:557,title:'Homem-Aranha',minutes:121})"); await a.until("now().name==='player'", 'player abre'); await sleep(6000); await a.shot('programa-player');
+  await a.js("back();detail('movie',27205)"); await a.until("[].some.call(now().el.querySelectorAll('.btn'),function(b){return b.textContent==='Trailer'})", 'página do título');
+  await a.js("window.trailer='';addEventListener('message',function(e){if(/^trailer-/.test(e.data))trailer=e.data});[].find.call(now().el.querySelectorAll('.btn'),function(b){return b.textContent==='Trailer'}).click()"); await a.until("trailer==='trailer-tocando'", 'trailer toca dentro do app', 15000); await sleep(1500); await a.shot('programa-trailer-app'); await a.js("document.querySelector('.cinema').close()");
+  await a.js("settings(false);[].find.call(now().el.querySelectorAll('button'),function(b){return /Baixar backup/.test(b.textContent)}).click()"); await a.until("document.querySelector('.toast')&&/Backup salvo/.test(document.querySelector('.toast').textContent)", 'backup vai para o arquivo');
+  await a.js("Store.save('favorites',[]);[].find.call(now().el.querySelectorAll('button'),function(b){return /Importar backup/.test(b.textContent)}).click()"); await sleep(1200); await a.until("typeof stack!=='undefined'&&now().name==='inicio'&&Store.list('favorites').length===1", 'importar traz de volta');
+  await a.js("play({type:'movie',id:557,title:'Homem-Aranha',minutes:121})"); await sleep(500);
   await a.js("window.open('https://example.com')"); await a.js("location.href='https://example.com'"); await sleep(800);
   total++; const pages = (await (await fetch(`http://127.0.0.1:${a.port}/json`)).json()).filter(x => x.type === 'page'); if (pages.length !== 1 || !/index\.html/.test(pages[0].url)) bad.push('abriu janela ou página de fora');
   await a.js('toggleFull()'); await a.until('innerHeight===screen.height', 'vídeo em tela cheia'); await a.js('toggleFull()'); await sleep(1200);

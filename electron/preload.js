@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('desktop', {
   lookUpdate: () => ipcRenderer.send('procurar'),
   update: () => ipcRenderer.send('atualizar'),
   imported: () => ipcRenderer.send('importado'),
+  saveBackup: text => ipcRenderer.invoke('salvar-backup', text),
+  openBackup: () => ipcRenderer.invoke('abrir-backup'),
   save: c => ipcRenderer.invoke('config', c),
   full: on => ipcRenderer.send('tela-cheia', on),
   onFull: fn => ipcRenderer.on('tela-cheia', (ev, on) => fn(on)),

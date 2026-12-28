@@ -1,5 +1,5 @@
 // Janela, configuração e página da prévia. As telas ficam em pc/.
-const { app, BrowserWindow, Menu, ipcMain, shell, screen, session } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, screen, session } = require('electron');
 const fs = require('fs'), path = require('path'), http = require('http'), { pathToFileURL } = require('url');
 const pages = path.join(__dirname, '..', 'pc'), home = pathToFileURL(path.join(pages, 'index.html')).href;
 app.setName('FlixAll'); // o app já se chamou Meu Catálogo: a pasta de dados, o appId e o .exe mantêm o nome antigo, para a atualização não perder nada
@@ -77,7 +77,7 @@ function open() {
 }
 /** Na prévia, esconde o botão do centro e o sombreado que o YouTube deixa por uns 4 s (ampliado, o sombreado mostra uma linha escura), e avisa a trailer.html que não precisa esperar por ele. */
 function tidy(frame) {
-  if (!preview || !frame.parent || !frame.parent.url.startsWith(preview) || !frame.url.startsWith('https://www.youtube-nocookie.com/embed/')) return;
+  if (!preview || !frame.parent || !frame.parent.url.startsWith(preview + 'trailer.html?') || !frame.url.startsWith('https://www.youtube-nocookie.com/embed/')) return;
   frame.executeJavaScript(`{
     const css = new CSSStyleSheet(), part = '.player-controls-middle';
     css.replaceSync(part + ',.player-controls-background{display:none!important}');
@@ -96,6 +96,21 @@ const ours = ev => win && ev.sender === win.webContents && ev.senderFrame === wi
 ipcMain.on('inicio', ev => { ev.returnValue = ours(ev) ? { config: config(), versao: app.getVersion(), preview, dados: read('importar.json', null) } : null; });
 ipcMain.on('importado', ev => { if (ours(ev)) try { fs.renameSync(file('importar.json'), file('importado.json')); } catch { /* já foi */ } });
 ipcMain.handle('config', (ev, c) => { if (!ours(ev)) return null; write('config.json', clean(c)); return true; });
+/* Backup: a pessoa escolhe o arquivo; as telas só recebem o conteúdo. CATALOGO_BACKUP: arquivo fixo, para os testes. */
+const KINDS = [{ name: 'Backup do FlixAll', extensions: ['json'] }];
+ipcMain.handle('salvar-backup', async (ev, text) => {
+  if (!ours(ev) || typeof text !== 'string') return '';
+  const d = new Date(), two = n => String(n).padStart(2, '0'), name = `FlixAll backup ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.json`;
+  const to = process.env.CATALOGO_BACKUP || (await dialog.showSaveDialog(win, { title: 'Salvar backup', defaultPath: path.join(app.getPath('documents'), name), filters: KINDS })).filePath;
+  if (!to) return '';
+  try { fs.writeFileSync(to, text); return 'ok'; } catch { return 'erro'; }
+});
+ipcMain.handle('abrir-backup', async ev => {
+  if (!ours(ev)) return null;
+  const from = process.env.CATALOGO_BACKUP || ((await dialog.showOpenDialog(win, { title: 'Importar backup', properties: ['openFile'], filters: KINDS })).filePaths || [])[0];
+  if (!from) return null;
+  try { return fs.statSync(from).size > 20e6 ? '' : fs.readFileSync(from, 'utf8'); } catch { return ''; }
+});
 ipcMain.on('tela-cheia', (ev, on) => { if (ours(ev)) full(!!on); });
 ipcMain.on('tamanho', (ev, w, h) => {
   if (!ours(ev) || !(w > 0 && h > 0)) return;
@@ -133,9 +148,9 @@ function updates() {
 function serve() {
   return new Promise(ok => {
     const s = http.createServer((req, res) => {
-      const good = req.method === 'GET' && req.url.startsWith('/trailer.html?');
+      const name = (/^\/(trailer|video)\.html\?/.exec(req.url) || [])[1], good = req.method === 'GET' && name;
       res.writeHead(good ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(good ? fs.readFileSync(path.join(pages, 'trailer.html')) : '');
+      res.end(good ? fs.readFileSync(path.join(pages, name + '.html')) : '');
     });
     s.on('error', () => ok(''));
     s.listen(0, '127.0.0.1', () => ok(`http://localhost:${s.address().port}/`));

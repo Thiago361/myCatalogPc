@@ -18,8 +18,10 @@ Filmes, séries e animes em um app leve e minimalista para Windows.
 
 - **Início com trailers:** seis títulos em alta a cada abertura, com prévia tocando no fundo.
 - **Continue de onde parou:** o app lembra a temporada, o episódio e o que você já viu.
+- **Seu histórico:** o que você viu, por dia, com lista de assistidos e notas de 0 a 10.
 - **Encontre rápido:** busca, favoritos e filtros por gênero, época e popularidade.
 - **Do tamanho que você quiser:** a tela se ajusta a qualquer janela.
+- **Backup:** um arquivo com tudo, para levar a outro computador.
 - **Sempre atualizado:** as versões novas são baixadas sozinhas.
 
 <p align="center">

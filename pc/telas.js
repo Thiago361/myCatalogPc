@@ -27,7 +27,7 @@ function heart(type, o) {
 }
 function favorite(type, o) {
   if (Store.find('favorites', type, o.id)) Store.remove('favorites', type, o.id);
-  else Store.add('favorites', { ...Store.item(type, o.id, o), backdrop_path: o.backdrop_path, year: yearOf(o) || o.year, vote_average: o.vote_average, genre_ids: o.genre_ids || (o.genres || []).map(g => g.id) });
+  else Store.add('favorites', entry(type, o));
 }
 const score = o => o.vote_average > 0 && h('span.score', { title: 'Nota no TMDB' }, icon('star', true), o.vote_average.toFixed(1).replace('.', ','));
 const about = (o, n) => [yearOf(o) || o.year, genresOf(o, n)].filter(Boolean).join(' · ') || '\u00a0';
@@ -156,11 +156,13 @@ function watching() {
   const s = rail('Continue assistindo');
   s.classList.add('watching');
   s.refresh = () => s.fill(Store.list('watching').map(o => {
-    const at = o.done && o.following || o, pct = o.done ? 0 : progress(o), pic = h('div.pic');
+    const seen = watched(o.type, o.id), at = o.done && o.following || o, pct = o.done ? 0 : progress(o), pic = h('div.pic');
     const c = press(h('div.card.wide', { title: titleOf(o) }, pic, h('div.name', {}, titleOf(o)),
-      h('div.sub', {}, o.type === 'movie' ? 'Filme' : o.done && !o.following && o.next ? o.next : `T${at.season} · E${at.episode}`)), () => resume(o));
+      h('div.sub', {}, (o.type === 'movie' ? 'Filme' : o.done && !o.following && o.next ? o.next : `T${at.season} · E${at.episode}`) + (seen ? ' · Assistido' : ''))), () => resume(o));
+    const mark = () => { const b = corner('check', seen ? 'Tirar dos assistidos' : 'Marcar como assistido', false, () => { toggleWatched(o.type, o); s.refresh(); }); b.classList.add('two'); b.classList.toggle('on', seen); return b; };
     const draw = path => pic.replaceChildren(...[img('w500', path || o.poster_path), h('div.go', {}, icon('play', true)),
       corner('close', 'Remover de Continue assistindo', false, () => { Store.remove('watching', o.type, o.id); s.refresh(); }),
+      mark(),
       pct > 0 && h('div.bar', {}, h('i', { style: `width:${pct}%` }))].filter(Boolean));
     draw(o.backdrop_path);
     if (o.backdrop_path === undefined) api(o.type + '/' + o.id, DETAIL(o.type === 'tv')).then(d => draw(d.backdrop_path)).catch(() => {});
@@ -309,7 +311,7 @@ function detail(type, id) {
     const fav = h('button.btn'), paintFav = () => { const on = !!Store.find('favorites', type, id); fav.classList.toggle('on', on); fav.replaceChildren(icon('heart', on), on ? 'Favoritado' : 'Favoritar'); };
     fav.onclick = () => { favorite(type, d); paintFav(); };
     paintFav();
-    const key = trailerOf(d), makers = (tv ? d.created_by || [] : (d.credits && d.credits.crew || []).filter(p => p.job === 'Director')).slice(0, 3);
+    const mine = personal(type, d), key = trailerOf(d), makers = (tv ? d.created_by || [] : (d.credits && d.credits.crew || []).filter(p => p.job === 'Director')).slice(0, 3);
     const names = makers.length > 0 && h('div.names', {}, tv ? 'Criação: ' : 'Direção: ', makers.map((p, i) => [i ? ', ' : '', h('button.link', { onclick: () => person(p, true) }, p.name)]));
     const cast = rail('Elenco'), showCast = c => {
       let l = (c && c.cast || []).filter(p => p.profile_path);
@@ -322,17 +324,18 @@ function detail(type, id) {
       metaLine(kindOf(type, d), yearOf(d), voteOf(d), d.runtime > 0 && time(d.runtime), d.number_of_seasons > 0 && (d.number_of_seasons === 1 ? '1 temporada' : d.number_of_seasons + ' temporadas'),
         (d.genres || []).slice(0, 3).map(g => g.name).join(', ')),
       h('p', {}, d.overview || 'Sem sinopse em português.'), names,
-      h('div.acts', {}, watch, fav, key && h('button.btn', { onclick: () => window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(key)) }, icon('film'), 'Trailer'))))),
+      h('div.acts', {}, watch, fav, mine.all, key && h('button.btn', { onclick: () => showTrailer(key, titleOf(d)) }, icon('film'), 'Trailer'))))),
     ...(tv ? [seasons(v, d, base, watch, showCast)] : []), saga, cast, similar(type, id), credits());
     if (!tv) {
       watch.onclick = () => play({ ...base, played: (Store.find('watching', 'movie', id) || {}).played || 0 });
       showCast(d.credits);
-      v.show = paintFav;
       if (d.belongs_to_collection) api('collection/' + d.belongs_to_collection.id).then(c => {
         const l = (c.parts || []).filter(o => o.poster_path).sort((a, b) => (a.release_date || '9999').localeCompare(b.release_date || '9999'));
         if (l.length > 1) saga.fill(l.map(o => { const p = poster('movie', o); if (o.id === id) { p.classList.add('here'); p.onclick = () => el.scrollTo({ top: 0, behavior: 'smooth' }); } return p; }));
       }).catch(() => {});
     }
+    const others = v.show;
+    v.show = () => { if (others) others(); paintFav(); mine.paint(); };
   }
   load();
   go(v);
@@ -473,7 +476,7 @@ function start() {
   const mode = h('button.icon', { title: 'Janela e prévias', 'aria-label': 'Janela e prévias', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, icon('screen'));
   mode.onclick = () => openPopup(mode, windowPanel(), true);
   header.append(h('div.left', {}, h('button.icon', { id: 'back', title: 'Voltar (Esc)', 'aria-label': 'Voltar', onclick: back }, icon('back'))),
-  h('nav', {}, [['inicio', 'Início'], ['filmes', 'Filmes'], ['series', 'Séries'], ['animes', 'Animes'], ['explorar', 'Explorar'], ['favoritos', 'Favoritos']].map(([n, t]) => {
+  h('nav', {}, [['inicio', 'Início'], ['filmes', 'Filmes'], ['series', 'Séries'], ['animes', 'Animes'], ['explorar', 'Explorar'], ['favoritos', 'Favoritos'], ['historico', 'Histórico']].map(([n, t]) => {
     const b = h('button', { onclick: () => nav(n) }, t);
     b.dataset.name = n;
     return b;

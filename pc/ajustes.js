@@ -42,9 +42,9 @@ function settings(first) {
   draw();
   const error = h('p.bad', { hidden: true, role: 'alert' }), save = h('button.btn.main', { type: 'submit' }, first ? 'Começar' : 'Salvar');
   const bad = text => { error.textContent = text; error.hidden = false; save.disabled = false; };
-  const form = h('form.form', {}, h('h1', {}, first ? 'Boas-vindas ao FlixAll' : 'Conta e player'),
+  const form = h('form.form', {}, h('h1', {}, first ? 'Boas-vindas ao FlixAll' : 'Conta, players e backup'),
     h('p.muted', {}, 'Estes dados ficam guardados só neste computador.'), key.el,
-    h('button.link', { type: 'button', onclick: () => window.open('https://www.themoviedb.org/settings/api') }, 'Abrir o site do TMDB'), list, h('div.under', {}, more, standard || ''), error, h('div.acts', {}, save));
+    h('button.link', { type: 'button', onclick: () => window.open('https://www.themoviedb.org/settings/api') }, 'Abrir o site do TMDB'), list, h('div.under', {}, more, standard || ''), error, h('div.acts', {}, save), backupPanel(first));
   form.onsubmit = async ev => {
     ev.preventDefault();
     const c = { token: key.input.value.trim(), players: rows.map(r => ({ id: r.id, nome: r.nome.input.value.trim(), movie: r.movie.input.value.trim(), tv: r.tv.input.value.trim() })).filter(p => p.movie || p.tv) };
@@ -64,6 +64,6 @@ function settings(first) {
     await desktop.save(c);
     location.reload();
   };
-  go({ name: 'ajustes', title: 'Conta e player', full: first, el: h('div.view.pad', {}, form) });
+  go({ name: 'ajustes', title: 'Conta, players e backup', full: first, el: h('div.view.pad', {}, form) });
   if (first) key.input.focus();
 }

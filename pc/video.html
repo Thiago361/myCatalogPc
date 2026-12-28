@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Trailer</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}iframe{display:block;width:100%;height:100%;border:0}</style>
+<script>
+/* Trailer com som e controles, aberto na página do título. Avisa o app quando o vídeo não pode tocar fora do YouTube. */
+const key = new URLSearchParams(location.search).get('v') || '', YT = 'https://www.youtube-nocookie.com', f = document.createElement('iframe');
+const send = o => f.contentWindow.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...o }), YT);
+let asking, ready = false;
+f.allow = 'autoplay; encrypted-media';
+f.onload = () => { clearInterval(asking); asking = setInterval(send, 100, { event: 'listening' }); };
+addEventListener('message', ev => {
+  if (ev.source !== f.contentWindow || ev.origin !== YT) return;
+  let m;
+  try { m = JSON.parse(ev.data); } catch { return; }
+  clearInterval(asking);
+  if (!ready) { ready = true; send({ event: 'command', func: 'setVolume', args: [35] }); } // sem susto
+  if (m.event === 'onError') parent.postMessage('trailer-erro', '*');
+  if ((m.event === 'onStateChange' ? m.info : m.info && m.info.playerState) === 1) parent.postMessage('trailer-tocando', '*');
+});
+if (/^[\w-]{6,20}$/.test(key)) {
+  f.src = `${YT}/embed/${key}?autoplay=1&fs=0&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&hl=pt-BR&origin=${encodeURIComponent(location.origin)}`;
+  document.documentElement.append(f);
+} else parent.postMessage('trailer-erro', '*');
+</script>

@@ -5,7 +5,7 @@ const app = pathToFileURL(path.join(__dirname, '..', 'pc', 'index.html')).href, 
 const chrome = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(p => p && fs.existsSync(p));
 // a chave é a deste computador, já cadastrada no programa
 const saved = JSON.parse(fs.readFileSync(path.join(process.env.APPDATA, 'Meu Catalogo', 'config.json'), 'utf8'));
-const desktop = `window.desktop={config:${JSON.stringify({ token: saved.token, players: [{ id: 'p1', nome: 'Player 1', movie: fake + '?id={id}', tv: fake + '?s={season}&e={episode}&id={id}' }] })},preview:'',dados:null,imported(){},save(c){window.salvo=c},resize(){},full(){},onFull(){},versao:'0',onUpdate(f){window.novaVersao=f},lookUpdate(){window.procurou=(window.procurou||0)+1},update(){window.reiniciou=true}}`;
+const desktop = `window.desktop={config:${JSON.stringify({ token: saved.token, players: [{ id: 'p1', nome: 'Player 1', movie: fake + '?id={id}', tv: fake + '?s={season}&e={episode}&id={id}' }] })},preview:'',dados:null,imported(){},save(c){window.salvo=c},resize(){},full(){},onFull(){},async saveBackup(x){window.arquivo=x;return 'ok'},async openBackup(){return window.arquivo||null},versao:'0',onUpdate(f){window.novaVersao=f},lookUpdate(){window.procurou=(window.procurou||0)+1},update(){window.reiniciou=true}}`;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'catalogo-pc-')), sleep = ms => new Promise(r => setTimeout(r, ms));
 const VK = { Escape: 27, Enter: 13, Backspace: 8, '/': 191, ArrowDown: 40 };
 let ws, seq = 0;
@@ -93,6 +93,34 @@ const cenarios = {
     await t.s('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 300, y: 20 }); await sleep(100); await t.check("!document.querySelector('.name.slide')&&nome.textContent===texto&&!nome.children.length", 'ao tirar o mouse, volta ao normal');
     await t.js("nav('filmes')"); await t.js("back()"); await t.js('back()');
     for (const [w, h] of [[1920, 1040], [800, 600], [420, 760]]) { await t.size(w, h); await sleep(120); await t.check(noSide, `lista cabe em ${w}x${h}`); }
+  },
+  async pessoal(t) {
+    const btn = re => `[].find.call(${V}.querySelectorAll('button'),function(b){return ${re}.test(b.textContent)&&b.offsetParent})`, D = 864e5;
+    await t.js("detail('movie',557)"); await t.wait(btn('/Marcar como assistido/'), 'botão de assistido');
+    await t.click(btn('/Marcar como assistido/')); await t.check(`watched('movie',557)&&${btn('/^Assistido$/')}`, 'marca como assistido');
+    await t.click(btn('/Dar nota/')); await t.check("document.querySelectorAll('.grades button').length===11", 'notas de 0 a 10'); await t.shot('nota'); await t.click("document.querySelectorAll('.grades button')[9]"); await t.check(`noteOf('movie',557)===9&&/Sua nota: 9/.test(${btn('/Sua nota/')}.textContent)`, 'guarda a nota');
+    for (const [w, h] of [[1000, 640], [420, 700]]) { await t.size(w, h); await sleep(100); await t.check(noSide, 'detalhes cabem em ' + w); await t.click(btn('/Sua nota/')); await t.check("(function(r){return r.left>=0&&r.right<=innerWidth})(document.querySelector('.rate').getBoundingClientRect())", 'notas cabem em ' + w); await t.js('closePopup()'); } await t.size(1440, 860);
+    await t.js("detail('tv',1396)"); await t.wait(btn('/Dar nota/'), 'série'); await t.click(btn('/Dar nota/')); await t.click("document.querySelectorAll('.grades button')[0]"); await t.check("noteOf('tv',1396)===0", 'zero também é nota');
+    await t.js(`Previa.url='${fake.replace('player-falso.html', '')}falso-'`); await t.click(btn('/^Trailer$/')); await t.check("/falso-video.html\\?v=[\\w-]+$/.test(document.querySelector('.cinema iframe').src)", 'trailer abre no app'); await t.shot('trailer');
+    await t.js("window.dispatchEvent(new MessageEvent('message',{data:'trailer-erro',source:document.querySelector('.cinema iframe').contentWindow}))"); await t.check("/só toca no YouTube/.test(document.querySelector('.cinema').textContent)", 'trailer bloqueado avisa'); await t.click("document.querySelector('.cinema .icon')"); await sleep(100); await t.check("!document.querySelector('.cinema')&&now().name==='detalhes'", 'fecha o trailer');
+    await t.js("LOG=1500;play({type:'tv',id:1396,title:'Breaking Bad',season:1,episode:1})"); await t.wait("Store.list('historico').length===1", 'entra no histórico depois do tempo', 5000);
+    await t.wait(`!${q('.pbar [title="Próximo episódio"]')}.disabled`, 'próximo'); await t.click(q('.pbar [title="Próximo episódio"]')); await t.wait("Store.list('historico').length===2", 'cada episódio entra', 5000); await t.js('back()');
+    await t.js(`Store.save('historico',Store.list('historico').concat([{type:'movie',id:557,title:'Homem-Aranha',poster_path:null,at:Date.now()-${D}},{type:'movie',id:27205,title:'A Origem',poster_path:null,at:Date.now()-9*${D}}]))`);
+    await t.click(tab('historico')); await t.check(`${V}.querySelectorAll('.day').length===3&&/^Hoje/.test(${q('.day')}.textContent)&&/2 episódios, até T1 E2/.test(${q('.day')}.textContent)&&/^Ontem/.test(${V}.querySelectorAll('.day')[1].textContent)`, 'histórico por dia, com episódios juntos'); await t.shot('historico');
+    await t.click(btn('/^Assistidos$/')); await t.check(`${V}.querySelectorAll('.card').length===1&&${q('.mine')}.textContent==='9'`, 'lista de assistidos');
+    await t.click(btn('/^Suas notas$/')); await t.check(`[].map.call(${V}.querySelectorAll('.mine'),function(e){return e.textContent}).join()==='9,0'`, 'notas da maior para a menor'); await t.shot('notas');
+    await t.click(tab('inicio')); await t.wait("document.querySelector('.watching .card')", 'continue'); await t.over("document.querySelector('.watching .card')"); await sleep(250); await t.click("document.querySelector('.watching .corner.two')"); await t.check("watched('tv',1396)&&document.querySelectorAll('.watching .card').length===1&&/Assistido/.test(document.querySelector('.watching .sub').textContent)", 'marca em Continue assistindo, sem tirar da fila'); await t.shot('continuar-visto');
+    // backup: salva, esvazia, importa em cima de outros dados, duas vezes
+    await t.click("document.querySelector('.right>.icon')"); await t.click("[].find.call(document.querySelectorAll('.panel .opt'),function(b){return /backup/.test(b.textContent)})"); await t.click(btn('/Baixar backup/')); await t.wait('window.arquivo', 'backup sai', 2000); await t.js(`${V}.scrollTop=1e6`); await t.shot('backup');
+    const back = await t.js('arquivo'), sum = "JSON.stringify([Store.list('historico').length,Store.list('vistos').length,Store.list('notas').length,Store.list('watching').length,Store.seen(1396).length,Store.list('favorites').length])", was = await t.js(sum);
+    await t.check("JSON.parse(arquivo).config.token.length>20&&JSON.parse(arquivo).config.players.length===1", 'leva chave e players');
+    await t.js("localStorage.clear();Store.add('favorites',{type:'movie',id:1,title:'só aqui'});Store.add('notas',{type:'movie',id:557,title:'x',nota:3})");
+    t.n++; const got = await t.js(`mergeBackup(${back});mergeBackup(${back});${sum}`); if (got !== was.replace(/0\]$/, '1]')) t.fails.push(`importar traz tudo uma vez só e mantém o que havia: ${was} -> ${got}`);
+    await t.check("noteOf('movie',557)===3", 'o que está no app vale mais');
+    await t.check(`(function(){CONFIG.players=[{id:'p1',nome:'Outro',movie:'https://o.exemplo/{id}',tv:''}];var b=${back};b.dados.escolhas={movie5:'p1'};var c=mergeBackup(b).config.players;return c.length===2&&c[0].id==='p1'&&c[1].id!=='p1'&&Store.read('escolhas').movie5===c[1].id})()`, 'players com o mesmo código não se misturam');
+    await t.check("(function(){try{mergeBackup({a:1})}catch(e){return /não é um backup/.test(e.message)}})()", 'arquivo errado avisa');
+    await t.js("window.arquivo='lixo'"); await t.js("settings(false)"); await t.click(btn('/Importar backup/')); await sleep(100); await t.check(`/não é um backup/.test(${q('.backup .bad')}.textContent)`, 'e a tela mostra');
+    await t.click(tab('historico')); await t.click(btn('/^Histórico$/')); await t.click(btn('/Apagar histórico/')); await t.click("document.querySelector('.ask .btn')"); await t.check("Store.list('historico').length===4", 'cancelar mantém'); await t.click(btn('/Apagar histórico/')); await t.click("document.querySelector('.ask .btn.main')"); await t.check("!Store.list('historico').length&&Store.list('vistos').length", 'apagar só o histórico');
   },
   async players(t) {
     const src = "document.querySelector('iframe').src", ask = "document.querySelector('.ask')", opt = n => `${ask}.querySelectorAll('.opt')[${n}]`, next = q('.pbar [title="Próximo episódio"]');

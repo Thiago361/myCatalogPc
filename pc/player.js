@@ -17,6 +17,7 @@ function askPlayer(o, fn, current) {
   document.body.append(box);
   box.showModal();
 }
+let LOG = 60000; // tempo aberto no player para entrar no histórico
 function play(from, using) {
   const options = playersFor(from), player = using || options.find(p => p.id === Escolha.get(from)) || (options.length === 1 ? options[0] : null);
   if (!options.length) { // cada pessoa indica o seu
@@ -27,7 +28,7 @@ function play(from, using) {
   if (!player) return askPlayer(from, p => play(from, p));
   let source = player;
   const item = { ...from }, tv = item.season !== undefined, COUNT = 10, IN_A_ROW = 4;
-  let frame, episodes = [], following = null, offered = false, card = null, left = 0, alone = 0, last = Date.now(), ticks = 0;
+  let frame, episodes = [], following = null, offered = false, card = null, left = 0, alone = 0, last = Date.now(), ticks = 0, open = 0;
   item.played = item.played || 0;
   item.done = false;
   delete item.next;
@@ -120,6 +121,7 @@ function play(from, using) {
     save();
     Object.assign(item, { season: e.season_number, episode: e.episode_number, played: 0, done: false, minutes: e.runtime || 0 });
     offered = false;
+    open = 0;
     following = null;
     Store.add('watching', { ...item, following: null });
     load();
@@ -153,6 +155,9 @@ function play(from, using) {
     last = t;
     if (card) { if (left > 0 && --left === 0) change(following, true); else count(); return; }
     item.played += Math.min(step, 2000);
+    const before = open;
+    open += Math.min(step, 2000);
+    if (before < LOG && open >= LOG) logWatch(item);
     if (++ticks % 30 === 0) save(); // se a janela for fechada, perde no máximo meio minuto
   }
 
