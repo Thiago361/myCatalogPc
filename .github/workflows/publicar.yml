@@ -31,5 +31,5 @@ jobs:
           cd instalador
           grep -q "version: ${TAG#v}" latest.yml
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "${TAG#v}" --notes "$(git log -1 --format=%s)" --draft
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" Meu-Catalogo-Instalador.exe Meu-Catalogo-Instalador.exe.blockmap latest.yml
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" FlixAll-Instalador.exe FlixAll-Instalador.exe.blockmap latest.yml
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

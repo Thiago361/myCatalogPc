@@ -74,6 +74,19 @@ const cenarios = {
     await t.click(q('.card .corner')); await t.check("Store.list('favorites').length===1&&now().name==='filmes'", 'coração favorita sem abrir');
     await t.click(tab('favoritos')); await t.check(`${V}.querySelectorAll('.card').length===1&&${q('.card')}.title===${JSON.stringify(first)}`, 'aparece em Favoritos');
   },
+  async listas(t) {
+    const load = (n, what) => t.wait(`${V}.querySelectorAll('.card:not(.ghost)').length>${n}`, what);
+    for (const n of ['filmes', 'series', 'animes']) {
+      await t.js(`nav('${n}')`); await load(40, n); await t.wait(q('.lead h2'), 'abertura de ' + n);
+      await t.check(`${V}.querySelectorAll('.scenic').length>5&&![].some.call(${V}.querySelectorAll('.sec:first-of-type .card,.chips+.sec .card'),function(c){return c.title===${q('.lead h2')}.textContent})`, 'cartões largos, sem repetir o da abertura, em ' + n);
+      for (const [w, h] of [[1920, 1040], [1000, 560], [500, 400], [420, 760], [1440, 860]]) { await t.size(w, h); await sleep(120); await t.check(`${noSide}&&${q('.lead .kind')}.getBoundingClientRect().top>=header.getBoundingClientRect().bottom-1`, `${n} cabe em ${w}x${h}`); }
+    }
+    await t.js("nav('filmes')"); await t.click(q('.lead .acts .btn:last-child')); await t.check(`Store.list('favorites').length===1&&/Favoritado/.test(${q('.lead .acts')}.textContent)`, 'favorita na abertura');
+    await t.click(`[].find.call(${V}.querySelectorAll('.chip'),function(b){return b.textContent==='Terror'})`); await load(15, 'gênero'); await t.check(`/^FilmesTerror$/.test(${q('h1')}.textContent)&&/Terror/.test(document.title)&&/FlixAll/.test(document.title)&&${V}.querySelectorAll('.leads .card').length===3`, 'gênero abre a lista filtrada');
+    await t.choose(`${V}.querySelectorAll('.pick')[1]`, 'Todos'); await t.choose(`${V}.querySelectorAll('.pick')[3]`, 'Mais bem avaliados'); await load(15, 'lista refeita'); await t.check(`/^FilmesMais bem avaliados$/.test(${q('h1')}.textContent)`, 'o título acompanha os filtros');
+    await t.check(`(function(l){return new Set(l).size===l.length})([].map.call(${V}.querySelectorAll('.card:not(.ghost) .name'),function(e){return e.closest('.card').title+e.closest('.card').textContent}))`, 'nenhum título repetido');
+    for (const [w, h] of [[1920, 1040], [800, 600], [420, 760]]) { await t.size(w, h); await sleep(120); await t.check(noSide, `lista cabe em ${w}x${h}`); }
+  },
   async players(t) {
     const src = "document.querySelector('iframe').src", ask = "document.querySelector('.ask')", opt = n => `${ask}.querySelectorAll('.opt')[${n}]`, next = q('.pbar [title="Próximo episódio"]');
     await t.js("play({type:'tv',id:1396,title:'Breaking Bad',season:1,episode:1})"); await t.check(`!${ask}&&now().name==='player'&&!${q('.pbar [title="Trocar player"]')}`, 'com um player só, não pergunta'); await t.js('back()');
@@ -87,7 +100,7 @@ const cenarios = {
     await t.js('back()'); await t.js("play({type:'tv',id:1396,title:'Breaking Bad',season:2,episode:1})"); await t.check(`!${ask}&&/b=1&s=2&e=1&/.test(${src})`, 'outra temporada também');
     await t.click(q('.pbar [title="Trocar player"]')); await t.check(`${opt(1)}.getAttribute('aria-selected')==='true'`, 'mostra o atual'); await t.click(opt(0)); await t.check(`!/b=1/.test(${src})&&/s=2&e=1&/.test(${src})`, 'troca sem mudar de episódio'); await t.shot('player-trocar');
     await t.js('back()'); await t.js("play({type:'tv',id:1396,title:'Breaking Bad',season:2,episode:2})"); await t.check(`!${ask}&&!/b=1/.test(${src})`, 'a troca fica guardada'); await t.js('back()');
-    await t.js("play({type:'tv',id:1399,title:'Game of Thrones',season:1,episode:1})"); await t.check(ask, 'outra série pergunta de novo'); await t.js(`${ask}.close()`);
+    await t.js("play({type:'tv',id:1399,title:'Game of Thrones',season:1,episode:1})"); await t.check(ask, 'outra série pergunta de novo'); await t.js(`${ask}.close()`); await t.wait(`!${ask}`, "a escolha fecha", 2000);
     await t.js("CONFIG.players.splice(0,1);play({type:'tv',id:1396,title:'Breaking Bad',season:2,episode:3})"); await t.check(`!${ask}&&/b=1/.test(${src})`, 'player removido: usa o que sobrou'); await t.js('back()');
     await t.js("CONFIG.players.forEach(function(p){p.movie='https://a.exemplo/{id}';p.tv=''});settings(false)"); await t.check(`${V}.querySelectorAll('.players .one').length===2`, 'os dois nos ajustes'); await t.click(q('.under .btn')); await t.check(`${V}.querySelectorAll('.players .one').length===3`, 'botão adiciona outro'); await t.shot('players');
     const last = `[].slice.call(${V}.querySelectorAll('.players .one:last-child input'))`;

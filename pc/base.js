@@ -1,6 +1,6 @@
 /* Elementos, cache das consultas e navegação entre telas. */
 const PATHS = {
-  plus: 'M12,5v14M5,12h14', back: 'M15,5L8,12L15,19', next: 'M9,5L16,12L9,19', search: 'M10.5,4a6.5,6.5 0 1 0 .01,0zM15.3,15.3L20.5,20.5', play: 'M8,5v14l11,-7z',
+  star: 'M12,3l2.7,5.6l6.1,.8l-4.5,4.2l1.1,6.1L12,16.8l-5.4,2.9l1.1,-6.1L3.2,9.4l6.1,-.8z', plus: 'M12,5v14M5,12h14', back: 'M15,5L8,12L15,19', next: 'M9,5L16,12L9,19', search: 'M10.5,4a6.5,6.5 0 1 0 .01,0zM15.3,15.3L20.5,20.5', play: 'M8,5v14l11,-7z',
   heart: 'M12,20.3L10.6,19C5.4,14.4 2.5,11.7 2.5,8.4C2.5,5.7 4.6,3.6 7.3,3.6C9,3.6 10.9,4.5 12,5.9C13.1,4.5 15,3.6 16.7,3.6C19.4,3.6 21.5,5.7 21.5,8.4C21.5,11.7 18.6,14.4 13.4,19z',
   check: 'M5,12.5L10,17.5L19.5,7', close: 'M6,6L18,18M18,6L6,18', film: 'M4,5h16v14h-16zM8,5v14M16,5v14M4,9.5h4M4,14.5h4M16,9.5h4M16,14.5h4',
   down: 'M7,10l5,5l5,-5', clock: 'M12,3.5a8.5,8.5 0 1 0 .01,0zM12,7.5V12L15,14', screen: 'M3.5,5h17v11.5h-17zM9,20h6M12,16.5V20',
@@ -175,7 +175,7 @@ function enter(v) {
   if (!v.el.isConnected) { views.append(v.el); v.el.addEventListener('scroll', paint, { passive: true }); }
   v.el.hidden = false;
   v.el.scrollTop = v.scroll || 0;
-  document.title = v.title ? v.title + ' · Meu Catálogo' : 'Meu Catálogo';
+  document.title = v.title ? v.title + ' · FlixAll' : 'FlixAll';
   header.hidden = !!v.full;
   document.getElementById('back').hidden = stack.length < 2;
   const field = header.querySelector('input');

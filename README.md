@@ -2,11 +2,11 @@
 
 <img src="recursos/icon.png" width="72" alt="">
 
-# Meu Catálogo
+# FlixAll
 
 Filmes, séries e animes em um app leve e minimalista para Windows.
 
-<a href="https://github.com/Thiago361/myCatalogPc/releases/latest/download/Meu-Catalogo-Instalador.exe"><img src="docs/baixar.svg" height="34" alt="Baixar para Windows"></a>
+<a href="https://github.com/Thiago361/myCatalogPc/releases/latest/download/FlixAll-Instalador.exe"><img src="docs/baixar.svg" height="34" alt="Baixar para Windows"></a>
 
 <br>
 

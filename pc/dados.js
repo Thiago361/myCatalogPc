@@ -31,6 +31,12 @@ function two(n) { return (n < 10 ? '0' : '') + n; }
 function aired(o) { var d = o.air_date || ''; return d.length === 10 && d <= today(); }
 function titleOf(o) { return o.title || o.name || 'Sem título'; }
 function yearOf(o) { return (o.release_date || o.first_air_date || '').slice(0, 4); }
+/** Até n gêneros por extenso, para itens de lista (genre_ids) e de detalhes (genres). */
+function genresOf(o, n) {
+  var ids = o.genre_ids || (o.genres || []).map(function (g) { return g.id; }), out = [];
+  ids.forEach(function (id) { if (Catalog.NAMES[id] && !(id === 16 && Catalog.anime(o))) out.push(Catalog.NAMES[id]); });
+  return out.slice(0, n).join(', ');
+}
 function voteOf(o) { return o.vote_average > 0 ? '★ ' + o.vote_average.toFixed(1).replace('.', ',') : ''; }
 
 var ALL = ['', 'Todos'];
@@ -55,6 +61,8 @@ var Catalog = {
       ['9648', 'Mistério']],
     doc: [ALL, ['36', 'História'], ['10402', 'Música'], ['80', 'Crime'], ['10752', 'Guerra'], ['10751', 'Família'], ['12', 'Aventura']]
   },
+  NAMES: { 28: 'Ação', 12: 'Aventura', 16: 'Animação', 35: 'Comédia', 80: 'Crime', 99: 'Documentário', 18: 'Drama', 10751: 'Família', 14: 'Fantasia', 36: 'História', 27: 'Terror', 10402: 'Música',
+    9648: 'Mistério', 10749: 'Romance', 878: 'Ficção científica', 53: 'Suspense', 10752: 'Guerra', 37: 'Faroeste', 10759: 'Ação e aventura', 10762: 'Infantil', 10764: 'Reality', 10765: 'Ficção e fantasia', 10766: 'Novela', 10768: 'Guerra e política' },
   type: function (kind) { return kind === 'movie' || kind === 'doc' ? 'movie' : 'tv'; },
   /** Animação de origem japonesa. Vale para itens de lista, de detalhes e guardados na TV. */
   anime: function (o) {

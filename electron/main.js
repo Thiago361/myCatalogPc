@@ -2,7 +2,7 @@
 const { app, BrowserWindow, Menu, ipcMain, shell, screen, session } = require('electron');
 const fs = require('fs'), path = require('path'), http = require('http'), { pathToFileURL } = require('url');
 const pages = path.join(__dirname, '..', 'pc'), home = pathToFileURL(path.join(pages, 'index.html')).href;
-app.setName('Meu Catálogo');
+app.setName('FlixAll'); // o app já se chamou Meu Catálogo: a pasta de dados, o appId e o .exe mantêm o nome antigo, para a atualização não perder nada
 app.setPath('userData', process.env.CATALOGO_DADOS || path.join(app.getPath('appData'), 'Meu Catalogo'));
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disk-cache-size', String(1 << 30));
@@ -41,7 +41,7 @@ function open() {
   // a posição só vale se ainda houver um monitor ali
   const seen = old && screen.getAllDisplays().some(d => old.x < d.bounds.x + d.bounds.width - 80 && old.x + old.width > d.bounds.x + 80 && old.y >= d.bounds.y - 10 && old.y < d.bounds.y + d.bounds.height - 80);
   win = new BrowserWindow({
-    ...(seen ? { x: old.x, y: old.y, width: old.width, height: old.height } : size), minWidth: 500, minHeight: 400, show: false, backgroundColor: '#101014', title: 'Meu Catálogo',
+    ...(seen ? { x: old.x, y: old.y, width: old.width, height: old.height } : size), minWidth: 500, minHeight: 400, show: false, backgroundColor: '#101014', title: 'FlixAll',
     icon: path.join(__dirname, '..', 'recursos', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: true }
   });
@@ -151,7 +151,7 @@ else {
     Menu.setApplicationMenu(null);
     app.setAppUserModelId('br.pessoal.catalogo.pc');
     // identifica-se como o Chrome que é por dentro: há players que não conhecem "Electron"
-    const agent = session.defaultSession.getUserAgent().replace(/ (?:Electron|catalogo-pc|Meu\S*(?: Cat\S*)?)\/\S+/g, '');
+    const agent = session.defaultSession.getUserAgent().replace(/ (?:Electron|catalogo-pc|FlixAll|Meu\S*(?: Cat\S*)?)\/\S+/g, '');
     session.defaultSession.setUserAgent(agent);
     session.defaultSession.setPermissionRequestHandler((w, what, ok) => ok(what === 'fullscreen'));
     preview = await serve();

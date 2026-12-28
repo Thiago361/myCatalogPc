@@ -13,12 +13,12 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },
-  "productName": "Meu Catálogo",
-  "author": "Meu Catálogo",
+  "productName": "FlixAll",
+  "author": "FlixAll",
   "main": "electron/main.js",
   "build": {
     "appId": "br.pessoal.catalogo.pc",
-    "productName": "Meu Catálogo",
+    "productName": "FlixAll",
     "files": [
       "electron/**",
       "pc/**",
@@ -34,11 +34,12 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "recursos/icon.png"
+      "icon": "recursos/icon.png",
+      "executableName": "Meu Catálogo"
     },
     "nsis": {
-      "artifactName": "Meu-Catalogo-Instalador.${ext}",
-      "shortcutName": "Meu Catálogo",
+      "artifactName": "FlixAll-Instalador.${ext}",
+      "shortcutName": "FlixAll",
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": "always",

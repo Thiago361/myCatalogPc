@@ -42,7 +42,7 @@ function settings(first) {
   draw();
   const error = h('p.bad', { hidden: true, role: 'alert' }), save = h('button.btn.main', { type: 'submit' }, first ? 'Começar' : 'Salvar');
   const bad = text => { error.textContent = text; error.hidden = false; save.disabled = false; };
-  const form = h('form.form', {}, h('h1', {}, first ? 'Boas-vindas ao Meu Catálogo' : 'Conta e player'),
+  const form = h('form.form', {}, h('h1', {}, first ? 'Boas-vindas ao FlixAll' : 'Conta e player'),
     h('p.muted', {}, 'Estes dados ficam guardados só neste computador.'), key.el,
     h('button.link', { type: 'button', onclick: () => window.open('https://www.themoviedb.org/settings/api') }, 'Abrir o site do TMDB'), list, h('div.under', {}, more, standard || ''), error, h('div.acts', {}, save));
   form.onsubmit = async ev => {

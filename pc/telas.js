@@ -27,11 +27,20 @@ function heart(type, o) {
 }
 function favorite(type, o) {
   if (Store.find('favorites', type, o.id)) Store.remove('favorites', type, o.id);
-  else Store.add('favorites', { ...Store.item(type, o.id, o), backdrop_path: o.backdrop_path, year: yearOf(o) || o.year });
+  else Store.add('favorites', { ...Store.item(type, o.id, o), backdrop_path: o.backdrop_path, year: yearOf(o) || o.year, vote_average: o.vote_average, genre_ids: o.genre_ids || (o.genres || []).map(g => g.id) });
 }
+const score = o => o.vote_average > 0 && h('span.score', { title: 'Nota no TMDB' }, icon('star', true), o.vote_average.toFixed(1).replace('.', ','));
+const about = (o, n) => [yearOf(o) || o.year, genresOf(o, n)].filter(Boolean).join(' · ') || '\u00a0';
 function poster(type, o) {
-  const c = press(h('div.card', { title: titleOf(o) }, h('div.pic', {}, img('w342', o.poster_path), heart(type, o)),
-    h('div.name', {}, titleOf(o)), h('div.sub', {}, yearOf(o) || o.year || '\u00a0')), () => detail(type, o.id));
+  return early(press(h('div.card', { title: titleOf(o) }, h('div.pic', {}, img('w342', o.poster_path), heart(type, o)),
+    h('div.name', {}, titleOf(o)), h('div.sub', {}, h('span', {}, about(o, 1)), score(o))), () => detail(type, o.id)), type, o);
+}
+/** Cartão largo, com o nome sobre a cena do título. */
+function scene(type, o) {
+  return early(press(h('div.card.scenic', { title: titleOf(o) }, h('div.pic', {}, img('w780', o.backdrop_path || o.poster_path),
+    h('div.over', {}, h('div.name', {}, titleOf(o)), h('div.sub', {}, h('span', {}, about(o, 2)), score(o))), heart(type, o))), () => detail(type, o.id)), type, o);
+}
+function early(c, type, o) {
   let t; // parou em cima: já deixa os detalhes no cache
   c.onmouseenter = () => { t = setTimeout(() => api(type + '/' + o.id, DETAIL(type === 'tv')).catch(() => {}), 120); };
   c.onmouseleave = () => clearTimeout(t);
@@ -57,23 +66,23 @@ function rail(title, items, more) {
   r.onclick = () => slide(1);
   line.addEventListener('scroll', edges, { passive: true });
   box.onmouseenter = edges;
-  const s = h('section.sec', {}, h('div.head.pad', {}, h('h2', {}, title), more && h('button.link', { onclick: more }, 'Ver tudo')), box);
+  const s = h('section.sec', {}, h('div.head.pad', {}, h('h2', {}, title), more && h('button.link', { onclick: more, 'aria-label': 'Ver tudo: ' + title }, 'Ver tudo', icon('next'))), box);
   s.fill = list => { line.replaceChildren(...list); s.hidden = !list.length; edges(); };
   s.fill(items || []);
   return s;
 }
-/** Fileira de títulos do TMDB. */
-function section(title, kind, path, params, trim) {
-  const type = Catalog.type(kind), s = rail(title, ghosts(12), () => go(listView({ title, kind, path, params })));
+/** Fileira de títulos do TMDB. filter: a lista completa abre no Explorar já filtrado. big: cartões largos. */
+function section(title, kind, path, params, trim, { filter, big } = {}) {
+  const type = Catalog.type(kind), s = rail(title, ghosts(12, big && '.scenic'), () => go(listView(filter ? { kind, filter } : { title, kind, path, params })));
   const load = () => api(path, params).then(json => {
     const l = (json.results || []).filter(o => o.poster_path && Catalog.fits(kind, o)), ranked = !/popular|trending|now_playing|on_the_air/.test(path + (params && params.sort_by));
-    s.fill((trim ? trim(l, type, ranked) : l).map(o => poster(type, o)));
+    s.fill((trim ? trim(l, type, ranked) : l).map(o => (big ? scene : poster)(type, o)));
   },
     e => s.fill([h('button.btn', { onclick: load }, e.message + ' Tentar de novo')]));
   load();
   return s;
 }
-const genre = (title, kind, id, order, trim) => section(title, kind, Catalog.path(kind), Catalog.params(kind, id, order || 'popular', ''), trim);
+const genre = (title, kind, id, order, trim, more) => section(title, kind, Catalog.path(kind), Catalog.params(kind, id, order || 'popular', ''), trim, { filter: { genre: id, order: order || 'popular' }, ...more });
 function shuffle(l) {
   l = l.slice();
   for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
@@ -88,6 +97,30 @@ function variety() {
     out.forEach(o => used.add(type + o.id));
     return out;
   };
+}
+/** Abertura de Filmes, Séries e Animes: um título popular, com a cena ao fundo, e os gêneros. Devolve também a fileira, sem o título da abertura. */
+function lead(label, kind, path, params, trim) {
+  const type = Catalog.type(kind), photo = h('div.photo'), body = h('div.words'), top = h('section.bleed.lead', { 'aria-label': 'Em destaque' }, photo, h('div.in.pad', {}, h('h1.kind', {}, label), body));
+  let chosen;
+  const row = section('Populares', kind, path, params, (l, ...rest) => {
+    if (!chosen) {
+      const able = l.slice(0, 12).filter(o => o.backdrop_path && (o.overview || '').length > 60), good = able.filter(o => o.vote_average >= 6.5);
+      chosen = shuffle(good.length ? good : able)[0];
+    }
+    top.classList.toggle('empty', !chosen);
+    if (chosen && !body.firstChild) {
+      const o = chosen, fav = h('button.btn'), paintFav = () => { const on = !!Store.find('favorites', type, o.id); fav.classList.toggle('on', on); fav.replaceChildren(icon('heart', on), on ? 'Favoritado' : 'Favoritar'); };
+      fav.onclick = () => { favorite(type, o); paintFav(); };
+      paintFav();
+      top.fresh = paintFav;
+      photo.append(img(innerWidth * devicePixelRatio > 1300 ? 'w1920' : 'w1280', o.backdrop_path));
+      body.append(h('h2', {}, titleOf(o)), h('div.meta', {}, score(o), [yearOf(o), genresOf(o, 2)].filter(Boolean).map(t => h('span', {}, t))), h('p', {}, o.overview),
+        h('div.acts', {}, h('button.btn.main', { onclick: () => detail(type, o.id) }, 'Ver detalhes'), fav));
+    }
+    return trim(l.filter(o => o !== chosen && (!chosen || o.id !== chosen.id)), ...rest);
+  }, { filter: { order: 'popular' }, big: true });
+  const chips = h('div.chips.pad', { role: 'group', 'aria-label': 'Gêneros' }, Catalog.GENRES[kind].slice(1).map(([id, name]) => h('button.chip', { onclick: () => go(listView({ kind, filter: { genre: id } })) }, name)));
+  return { all: [top, chips, row], show: () => { if (top.fresh) top.fresh(); } };
 }
 const credits = () => h('p.pad.muted', { style: 'margin-top:40px;font-size:12px' }, 'Dados e imagens: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.');
 
@@ -116,6 +149,7 @@ function watching() {
   return s;
 }
 const page = (name, title, ...kids) => ({ name, title, keep: true, el: h('div.view', {}, ...kids) });
+const opened = (name, title, top, ...rest) => ({ ...page(name, title, ...top.all, ...rest), show: top.show });
 const PAGES = {
   inicio() {
     const w = watching(), top = hero(), t = variety(), v = page('inicio', '', top, w, section('Filmes em alta', 'movie', 'trending/movie/week', {}, t), section('Séries em alta', 'series', 'trending/tv/week', {}, t),
@@ -125,17 +159,17 @@ const PAGES = {
   },
   filmes() {
     const t = variety();
-    return page('filmes', 'Filmes', section('Populares', 'movie', 'movie/popular', {}, t), section('Mais bem avaliados', 'movie', 'movie/top_rated', {}, t),
+    return opened('filmes', 'Filmes', lead('Filmes', 'movie', 'movie/popular', {}, t), section('Mais bem avaliados', 'movie', 'movie/top_rated', {}, t, { filter: { order: 'best' } }),
       [['Ação', '28'], ['Comédia', '35'], ['Terror', '27'], ['Ficção científica', '878'], ['Romance', '10749'], ['Animação', '16']].map(g => genre(g[0], 'movie', g[1], '', t)), credits());
   },
   series() {
     const t = variety();
-    return page('series', 'Séries', section('Populares', 'series', 'tv/popular', {}, t), section('Mais bem avaliadas', 'series', 'tv/top_rated', {}, t), genre('Drama', 'series', '18', '', t),
+    return opened('series', 'Séries', lead('Séries', 'series', 'tv/popular', {}, t), section('Mais bem avaliadas', 'series', 'tv/top_rated', {}, t, { filter: { order: 'best' } }), genre('Drama', 'series', '18', '', t),
       genre('Comédia', 'series', '35', '', t), genre('Ficção científica e fantasia', 'series', '10765', '', t), genre('Doramas', 'dorama', '', '', t), genre('Desenhos', 'cartoon', '', '', t), credits());
   },
   animes() {
     const t = variety();
-    return page('animes', 'Animes', genre('Populares', 'anime', '', '', t), genre('Lançamentos', 'anime', '', 'new', t), genre('Mais bem avaliados', 'anime', '', 'best', t),
+    return opened('animes', 'Animes', lead('Animes', 'anime', Catalog.path('anime'), Catalog.params('anime', '', 'popular', ''), t), genre('Lançamentos', 'anime', '', 'new', t), genre('Mais bem avaliados', 'anime', '', 'best', t),
       genre('Ação e aventura', 'anime', '10759', '', t), genre('Isekai', 'anime', 'k237451', '', t), genre('Romance', 'anime', 'k9840', '', t),
       section('Filmes de anime', 'movie', 'discover/movie', { with_genres: '16', with_original_language: 'ja', sort_by: 'popularity.desc', include_adult: 'false' }, t), credits());
   },
@@ -147,7 +181,7 @@ const PAGES = {
       v.version = Store.version;
       const all = Store.list('favorites'), groups = [['Filmes', 'movie'], ['Séries', 'series'], ['Animes', 'anime']]
         .map(([t, k]) => [t, all.filter(o => o.type === Catalog.type(k) && Catalog.fits(k, o))]).filter(g => g[1].length);
-      box.replaceChildren(h('h1.page', {}, 'Favoritos'), ...groups.map(([t, l]) => h('section', { style: 'margin-bottom:32px' }, h('h2', { style: 'margin-bottom:12px' }, t), h('div.grid', {}, l.map(o => poster(o.type, o))))),
+      box.replaceChildren(h('h1.page', {}, 'Favoritos'), ...groups.map(([t, l]) => h('section', { style: 'margin-bottom:32px' }, h('h2', { style: 'margin-bottom:12px' }, t, h('span.count', {}, l.length)), h('div.grid', {}, l.map(o => poster(o.type, o))))),
         groups.length ? '' : h('p.note', {}, 'Nada por aqui ainda. Passe o mouse em uma capa e clique no coração.'));
     };
     return v;
@@ -158,10 +192,11 @@ function nav(name) { go(roots[name] = roots[name] || PAGES[name]()); }
 
 /* ---- Lista completa e Explorar ---- */
 /** Com path, a lista de uma fileira; sem path, os filtros do Explorar. */
-function listView({ title, kind, path, params }) {
-  const grid = h('div.grid'), end = h('div', { style: 'height:1px' }), note = h('div.note', { hidden: true }), tools = h('div.tools');
-  const el = h('div.view', {}, h('div.pad', {}, h('h1.page', {}, title), tools, grid, note, end));
-  let f = { genre: '', order: 'popular', years: '' }, n = 0, pages = 1, ids, turn = 0, busy = false;
+function listView({ title, kind, path, params, filter }) {
+  const head = h('h1.page'), first = h('div.leads'), grid = h('div.grid'), end = h('div', { style: 'height:1px' }), note = h('div.note', { hidden: true }), tools = h('div.tools');
+  const el = h('div.view', {}, h('div.pad', {}, h('div.top', {}, head, tools), first, grid, note, end));
+  const view = { name: 'lista', title, el };
+  let f = { genre: '', order: 'popular', years: '', ...filter }, n = 0, pages = 1, ids, turn = 0, busy = false;
   async function more() {
     if (busy || n >= Math.min(pages, 500)) return;
     busy = true;
@@ -172,7 +207,12 @@ function listView({ title, kind, path, params }) {
       if (mine !== turn) return;
       n++;
       pages = json.total_pages || 1;
-      grid.append(...(json.results || []).filter(o => o.poster_path && Catalog.fits(kind, o) && !ids.has(o.id) && ids.add(o.id)).map(o => poster(Catalog.type(kind), o)));
+      const l = (json.results || []).filter(o => o.poster_path && Catalog.fits(kind, o) && !ids.has(o.id) && ids.add(o.id)), type = Catalog.type(kind);
+      if (n === 1 && l.length > 8) { // os três primeiros com cena abrem a página, maiores
+        const big = l.filter(o => o.backdrop_path).slice(0, 3);
+        if (big.length === 3) { first.replaceChildren(...big.map(o => scene(type, l.splice(l.indexOf(o), 1)[0]))); first.hidden = false; }
+      }
+      grid.append(...l.map(o => poster(type, o)));
       note.hidden = ids.size > 0 || n < pages;
       note.textContent = 'Nada encontrado com esses filtros.';
     } catch (e) {
@@ -185,7 +225,13 @@ function listView({ title, kind, path, params }) {
       if (mine === turn) { busy = false; if (!el.hidden && end.getBoundingClientRect().top < innerHeight + 800) more(); }
     }
   }
-  function reset() { turn++; busy = false; n = 0; pages = 1; ids = new Set(); grid.replaceChildren(); note.hidden = true; more(); }
+  function reset() { turn++; busy = false; n = 0; pages = 1; ids = new Set(); grid.replaceChildren(); first.replaceChildren(); first.hidden = true; name(); note.hidden = true; more(); }
+  /** O título acompanha os filtros: "Terror" com "Filmes" em cima. */
+  function name() {
+    const label = l => l.find(x => x[0] === kind)[1];
+    head.replaceChildren(...title ? [title] : [h('small', {}, label(Catalog.KINDS)), f.genre ? Catalog.GENRES[kind].find(g => g[0] === f.genre)[1] : Catalog.ORDERS.find(o => o[0] === f.order)[1]]);
+    if (!title) { view.title = head.lastChild.textContent + ' · ' + head.firstChild.textContent; if (now() === view) document.title = view.title + ' · FlixAll'; }
+  }
   function filters() {
     tools.replaceChildren(pick('Tipo', Catalog.KINDS, kind, v => { kind = v; f.genre = ''; filters(); reset(); }), pick('Gênero', Catalog.GENRES[kind], f.genre, v => { f.genre = v; reset(); }),
       pick('Época', Catalog.YEARS, f.years, v => { f.years = v; reset(); }), pick('Ordem', Catalog.ORDERS, f.order, v => { f.order = v; reset(); }));
@@ -193,7 +239,7 @@ function listView({ title, kind, path, params }) {
   if (!path) filters(); else tools.remove();
   new IntersectionObserver(e => { if (e[0].isIntersecting) more(); }, { root: el, rootMargin: '800px' }).observe(end);
   reset();
-  return { name: 'lista', title, el };
+  return view;
 }
 
 /* ---- Busca ---- */
@@ -207,7 +253,7 @@ function search(q) {
   if (v.query === q) { if (now() !== v) go(v); return; }
   v.query = q;
   v.title = q;
-  if (now() !== v) go(v); else { v.el.scrollTop = 0; document.title = q + ' · Meu Catálogo'; }
+  if (now() !== v) go(v); else { v.el.scrollTop = 0; document.title = q + ' · FlixAll'; }
   const p = { query: q, include_adult: 'false' };
   Promise.all(['movie', 'tv', 'person'].map(t => api('search/' + t, p))).then(([m, t, a]) => {
     if (v.query !== q) return;
@@ -238,7 +284,7 @@ function detail(type, id) {
   const load = () => api(type + '/' + id, DETAIL(tv)).then(draw, e => el.replaceChildren(h('div.pad.note', {}, h('button.btn', { onclick: load }, e.message + ' Tentar de novo'))));
   function draw(d) {
     v.title = titleOf(d);
-    if (now() === v) document.title = v.title + ' · Meu Catálogo';
+    if (now() === v) document.title = v.title + ' · FlixAll';
     const watch = h('button.btn.main', { disabled: tv }, icon('play', true), h('span', {}, 'Assistir')), base = { ...Store.item(type, id, d), backdrop_path: d.backdrop_path, minutes: d.runtime || 0 };
     const fav = h('button.btn'), paintFav = () => { const on = !!Store.find('favorites', type, id); fav.classList.toggle('on', on); fav.replaceChildren(icon('heart', on), on ? 'Favoritado' : 'Favoritar'); };
     fav.onclick = () => { favorite(type, d); paintFav(); };
