@@ -294,6 +294,9 @@ h2{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-
 .pbar .text.on{color:var(--accent)}
 .stage{position:relative;flex:1;min-height:0;display:flex}
 .stage iframe,.stage webview{flex:1;min-width:0;width:100%;height:100%;border:0;background:#000}
+.stage.held{cursor:none}
+.stage.held>:is(iframe,webview){pointer-events:none}
+.stage.held>:not(iframe,webview){cursor:default}
 .side{flex:none;width:clamp(260px,24vw,360px);overflow:auto;padding:8px;background:var(--bg);scrollbar-width:thin;scrollbar-color:#3a3a44 transparent}
 .side .pick{width:100%;margin-bottom:8px;justify-content:space-between}
 .side .ep{display:flex;gap:10px;width:100%;padding:8px 10px;border-radius:8px;text-align:left}
@@ -314,6 +317,7 @@ h2{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-
 .panel .version{margin:8px 2px 0;font-size:12px}
 
 @media (max-width:1180px){kbd{display:none}}
+@media (max-width:1180px){.pbar .text span{display:none}}
 @media (max-width:900px){
   :root{--top:102px}
   #top{grid-template:52px 44px/auto 1fr;gap:0 10px;align-content:start;padding-top:4px}

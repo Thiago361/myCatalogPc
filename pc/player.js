@@ -35,10 +35,29 @@ function play(from, using) {
   const what = h('div.what'), side = h('aside.side', { hidden: true }), stage = h('div.stage', {}, side);
   const text = (ic, label, fn) => h('button.text', { title: label, 'aria-label': label, onclick: fn }, icon(ic), h('span', {}, label));
   const next = text('skip', 'Próximo episódio', () => { if (following) change(following); }), list = text('list', 'Episódios', () => { side.hidden = !side.hidden; list.classList.toggle('on', !side.hidden); });
-  const swap = text('screen', 'Trocar player', () => askPlayer(item, p => { source = p; offered = false; drop(); load(); if (tv) find(); }, source));
+  const swap = text('screen', 'Trocar player', () => askPlayer(item, p => { source = p; hold(false); offered = false; drop(); load(); if (tv) find(); }, source));
+  /* Mouse bloqueado: o vídeo não percebe o mouse, então os controles dele não aparecem à toa, e o cursor some. Vale até desbloquear ou sair do player. */
+  const mouse = text('unlock', 'Bloquear mouse', () => hold(!stage.classList.contains('held')));
+  let hint = null;
+  function hold(on) {
+    stage.classList.toggle('held', on);
+    mouse.classList.toggle('on', on);
+    mouse.replaceChildren(icon(on ? 'lock' : 'unlock'), h('span', {}, on ? 'Desbloquear mouse' : 'Bloquear mouse'));
+    mouse.title = mouse.lastChild.textContent;
+    mouse.setAttribute('aria-label', mouse.title);
+    if (hint) hint.remove();
+    hint = null;
+    if (frame) frame.focus(); // as teclas continuam indo para o vídeo
+  }
+  stage.addEventListener('click', ev => { // só chega aqui com o mouse bloqueado
+    if (ev.target !== stage || hint) return;
+    const t = hint = h('div.toast', { role: 'status' }, isFull() ? 'Mouse bloqueado. Leve-o ao topo da tela para desbloquear.' : 'Mouse bloqueado. Desbloqueie na barra de cima.');
+    document.body.append(t);
+    setTimeout(() => { t.remove(); if (hint === t) hint = null; }, 3000);
+  });
   const full = text('full', 'Tela cheia', toggleFull);
   full.classList.add('full');
-  const bar = h('div.pbar', {}, h('button.icon', { title: 'Voltar', 'aria-label': 'Voltar', onclick: back }, icon('back')), what, options.length > 1 && swap, tv && next, tv && list, full);
+  const bar = h('div.pbar', {}, h('button.icon', { title: 'Voltar', 'aria-label': 'Voltar', onclick: back }, icon('back')), what, mouse, options.length > 1 && swap, tv && next, tv && list, full);
   const el = h('div.view.player', {}, h('div.edge'), bar, stage);
   const url = () => tv ? source.tv.replace('{id}', item.id).replace('{season}', item.season).replace('{episode}', item.episode) : source.movie.replace('{id}', item.id);
 
@@ -147,6 +166,7 @@ function play(from, using) {
     name: 'player', title: titleOf(item), el, full: true,
     close() {
       clearInterval(timer);
+      if (hint) hint.remove();
       removeEventListener('message', message);
       removeEventListener('pagehide', save);
       if (isFull()) toggleFull();
