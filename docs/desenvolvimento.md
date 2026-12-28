@@ -20,6 +20,10 @@ O trailer começa a carregar assim que o título muda e toca até 45 segundos, s
 
 O YouTube recusa tocar em arquivo local, então o programa serve a página da prévia em um endereço `localhost`, visível só neste computador.
 
+## Player
+
+O endereço cadastrado abre em uma `<webview>`, dentro da janela. Ela só aceita `https`, não abre outras janelas e não tem acesso ao programa. `electron/aviso.js` roda ao lado da página e avisa quando o vídeo acaba, para oferecer o próximo episódio; `electron/main.js` repassa Esc e F11, que com o foco no vídeo não chegariam às telas. Fora do Electron, como nos testes, é um iframe.
+
 ## Cache
 
 As respostas do TMDB ficam guardadas por até 7 dias e são renovadas por trás depois de 1 hora. As capas usam o cache do navegador, de até 1 GB. Tudo fica em `%APPDATA%\Meu Catalogo`.

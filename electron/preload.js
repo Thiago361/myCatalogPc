@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const start = ipcRenderer.sendSync('inicio') || { config: {} };
 contextBridge.exposeInMainWorld('desktop', {
   config: start.config, preview: start.preview, dados: start.dados,
-  versao: start.versao,
+  versao: start.versao, webview: true,
   onUpdate: fn => ipcRenderer.on('versao-nova', () => fn()),
   update: () => ipcRenderer.send('atualizar'),
   imported: () => ipcRenderer.send('importado'),

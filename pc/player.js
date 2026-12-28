@@ -1,4 +1,8 @@
 /* Player: ocupa a janela inteira em qualquer tamanho, com uma barra fina que some na tela cheia. */
+/** Teclas apertadas com o foco no vídeo. */
+function playerKey(key) {
+  if (now().name === 'player' && (key === 'F11' || key === 'Escape' && document.fullscreenElement === document.documentElement)) toggleFull();
+}
 function play(from) {
   if (!(from.season !== undefined ? CONFIG.tv : CONFIG.movie)) { // cada pessoa indica o seu
     settings(false);
@@ -22,7 +26,13 @@ function play(from) {
 
   function load() {
     if (frame) frame.remove();
-    frame = h('iframe', { allow: 'autoplay *; fullscreen *; encrypted-media *; picture-in-picture *', title: 'Player' });
+    if (desktop.webview) {
+      frame = document.createElement('webview');
+      frame.setAttribute('allowfullscreen', '');
+      frame.addEventListener('ipc-message', ev => {
+        if (ev.channel === 'fim') ended(); else if (ev.channel === 'mensagem') try { heard(JSON.parse(ev.args[0])); } catch { /* não interessa */ }
+      });
+    } else frame = h('iframe', { allow: 'autoplay *; fullscreen *; encrypted-media *; picture-in-picture *', title: 'Player' });
     frame.src = url();
     stage.prepend(frame);
     label();
@@ -81,12 +91,14 @@ function play(from) {
 
   /** O player avisa, por postMessage, que o vídeo acabou. */
   function message(ev) {
-    if (!tv || ev.source !== frame.contentWindow || offered) return;
-    let m = ev.data;
+    if (!desktop.webview && ev.source === frame.contentWindow) heard(ev.data);
+  }
+  function ended() { if (tv && !offered) { item.done = true; offer(); } }
+  function heard(m) {
     if (typeof m === 'string') try { m = JSON.parse(m); } catch { /* texto simples */ }
     m = m || {};
     const i = m.data || {};
-    if ([m, m.event, m.type, m.name, m.action, i.event, i.type].some(s => typeof s === 'string' && /^((video|player|media)[ :_.-]?)?(ended|completed?|finish(ed)?)$/i.test(s))) { item.done = true; offer(); }
+    if ([m, m.event, m.type, m.name, m.action, i.event, i.type].some(s => typeof s === 'string' && /^((video|player|media)[ :_.-]?)?(ended|completed?|finish(ed)?)$/i.test(s))) ended();
   }
   function offer() {
     if (card || !following) return;

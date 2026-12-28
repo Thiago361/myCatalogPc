@@ -31,7 +31,7 @@ function open() {
   win = new BrowserWindow({
     ...(seen ? { x: old.x, y: old.y, width: old.width, height: old.height } : size), minWidth: 500, minHeight: 400, show: false, backgroundColor: '#101014', title: 'Meu Catálogo',
     icon: path.join(__dirname, '..', 'recursos', 'icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: true }
   });
   if (old && old.max) win.maximize();
   win.once('ready-to-show', () => win.show());
@@ -43,6 +43,21 @@ function open() {
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (ev, url) => { if (url.split('#')[0] !== home) ev.preventDefault(); });
   win.webContents.on('frame-created', (ev, { frame }) => { if (frame) frame.on('dom-ready', () => tidy(frame)); });
+  // o player roda em uma <webview>: só endereços https, sem acesso ao programa e sem abrir janelas
+  win.webContents.on('will-attach-webview', (ev, prefs, params) => {
+    prefs.preload = path.join(__dirname, 'aviso.js');
+    prefs.nodeIntegration = false;
+    prefs.contextIsolation = prefs.sandbox = true;
+    if (!/^https:\/\//i.test(params.src)) ev.preventDefault();
+  });
+  win.webContents.on('did-attach-webview', (ev, guest) => {
+    guest.setWindowOpenHandler(() => ({ action: 'deny' }));
+    guest.on('before-input-event', (e, key) => { // com o foco no vídeo, as teclas não chegam às telas
+      if (key.type !== 'keyDown' || key.isAutoRepeat || !['F11', 'Escape'].includes(key.key)) return;
+      win.webContents.executeJavaScript(`playerKey(${JSON.stringify(key.key)})`, true).catch(() => {});
+      if (key.key === 'F11') e.preventDefault();
+    });
+  });
   win.loadURL(home);
 }
 /** Na prévia, esconde o botão do centro e o sombreado que o YouTube deixa por uns 4 s (ampliado, o sombreado mostra uma linha escura), e avisa a trailer.html que não precisa esperar por ele. */
