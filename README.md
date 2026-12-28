@@ -31,7 +31,7 @@ Filmes, séries e animes em um app leve e minimalista para Windows.
 
 1. **Baixe e abra** o instalador. O atalho aparece na Área de Trabalho.
 2. **Cole sua chave do TMDB**, gratuita, criada em [themoviedb.org](https://www.themoviedb.org/settings/api). Use o "Token de leitura da API".
-3. **Informe seu player**, se tiver um. O app não traz nenhum.
+3. **Informe seu player**, se tiver um. O app não traz nenhum. Com mais de um, ele pergunta qual usar na primeira vez de cada título.
 
 > [!NOTE]
 > O instalador não é assinado. Se o Windows avisar, clique em **Mais informações** e em **Executar assim mesmo**.

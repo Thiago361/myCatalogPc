@@ -3,12 +3,33 @@
 function playerKey(key) {
   if (now().name === 'player' && (key === 'F11' || key === 'Escape' && document.fullscreenElement === document.documentElement)) toggleFull();
 }
-function play(from) {
-  if (!(from.season !== undefined ? CONFIG.tv : CONFIG.movie)) { // cada pessoa indica o seu
+/* Com mais de um player, a pessoa escolhe na primeira vez de cada título; os episódios seguintes usam o mesmo. */
+const Escolha = {
+  key: o => (o.season !== undefined ? 'tv' : 'movie') + o.id,
+  get: o => Object.assign({}, Store.read('escolhas'))[Escolha.key(o)],
+  set: (o, id) => Store.write('escolhas', { ...Object.assign({}, Store.read('escolhas')), [Escolha.key(o)]: id })
+};
+const playersFor = o => CONFIG.players.filter(p => o.season !== undefined ? p.tv : p.movie);
+/** Pergunta qual player usar. Esc ou clicar fora desiste. */
+function askPlayer(o, fn, current) {
+  const box = h('dialog.ask', { 'aria-label': 'Escolher player' }, h('h2', {}, 'Qual player usar?'),
+    h('p.muted', {}, o.season !== undefined ? `“${titleOf(o)}” vai usar o mesmo nos próximos episódios.` : `Para “${titleOf(o)}”.`),
+    playersFor(o).map(p => h('button.opt', { type: 'button', 'aria-selected': String(p === current), onclick: () => { box.close(); if (p !== current) { Escolha.set(o, p.id); fn(p); } } }, h('span', {}, p.nome), p === current && icon('check'))));
+  box.onclick = ev => { if (ev.target === box) box.close(); };
+  box.onclose = () => box.remove();
+  for (const e of ['keydown', 'mouseup']) box.addEventListener(e, ev => ev.stopPropagation()); // Esc e o botão voltar não mexem na tela de trás
+  document.body.append(box);
+  box.showModal();
+}
+function play(from, using) {
+  const options = playersFor(from), player = using || options.find(p => p.id === Escolha.get(from)) || (options.length === 1 ? options[0] : null);
+  if (!options.length) { // cada pessoa indica o seu
     settings(false);
     toast('Para assistir, indique o endereço do seu player.');
     return;
   }
+  if (!player) return askPlayer(from, p => play(from, p));
+  let source = player;
   const item = { ...from }, tv = item.season !== undefined, COUNT = 10, IN_A_ROW = 4;
   let frame, episodes = [], following = null, offered = false, card = null, left = 0, alone = 0, last = Date.now(), ticks = 0;
   item.played = item.played || 0;
@@ -18,11 +39,12 @@ function play(from) {
   const what = h('div.what'), side = h('aside.side', { hidden: true }), stage = h('div.stage', {}, side);
   const text = (ic, label, fn) => h('button.text', { title: label, 'aria-label': label, onclick: fn }, icon(ic), h('span', {}, label));
   const next = text('skip', 'Próximo episódio', () => { if (following) change(following); }), list = text('list', 'Episódios', () => { side.hidden = !side.hidden; list.classList.toggle('on', !side.hidden); });
+  const swap = text('screen', 'Trocar player', () => askPlayer(item, p => { source = p; offered = false; drop(); load(); if (tv) find(); }, source));
   const full = text('full', 'Tela cheia', toggleFull);
   full.classList.add('full');
-  const bar = h('div.pbar', {}, h('button.icon', { title: 'Voltar', 'aria-label': 'Voltar', onclick: back }, icon('back')), what, tv && next, tv && list, full);
+  const bar = h('div.pbar', {}, h('button.icon', { title: 'Voltar', 'aria-label': 'Voltar', onclick: back }, icon('back')), what, options.length > 1 && swap, tv && next, tv && list, full);
   const el = h('div.view.player', {}, h('div.edge'), bar, stage);
-  const url = () => tv ? CONFIG.tv.replace('{id}', item.id).replace('{season}', item.season).replace('{episode}', item.episode) : CONFIG.movie.replace('{id}', item.id);
+  const url = () => tv ? source.tv.replace('{id}', item.id).replace('{season}', item.season).replace('{episode}', item.episode) : source.movie.replace('{id}', item.id);
 
   function load() {
     if (frame) frame.remove();

@@ -304,3 +304,16 @@ h2{font-size:17px;font-weight:600}
 @media (max-height:420px){.pbar{height:38px}}
 @media (hover:none){.corner{opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Vários players */
+.players{display:grid;gap:18px}
+.players .one{display:grid;gap:18px}
+.players.many .one{gap:14px;padding:16px;border-radius:12px;border:1px solid var(--line)}
+.players .top{display:flex;justify-content:space-between;align-items:center}
+.form .under{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:-4px}
+.ask{width:min(360px,calc(100vw - 32px));margin:auto;padding:20px 14px 14px;border-radius:14px;color:var(--text);background:var(--panel);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.ask::backdrop{background:rgba(8,8,12,.6)}
+.ask h2,.ask p{margin:0 10px}
+.ask p{margin:4px 10px 12px;font-size:13px}
+.ask .opt{min-height:44px}
+.panel .look{margin-top:2px}

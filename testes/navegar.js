@@ -5,7 +5,7 @@ const app = pathToFileURL(path.join(__dirname, '..', 'pc', 'index.html')).href, 
 const chrome = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(p => p && fs.existsSync(p));
 // a chave é a deste computador, já cadastrada no programa
 const saved = JSON.parse(fs.readFileSync(path.join(process.env.APPDATA, 'Meu Catalogo', 'config.json'), 'utf8'));
-const desktop = `window.desktop={config:${JSON.stringify({ token: saved.token, movie: fake + '?id={id}', tv: fake + '?s={season}&e={episode}&id={id}' })},preview:'',dados:null,imported(){},save(){},resize(){},versao:'0',onUpdate(f){window.novaVersao=f},update(){window.reiniciou=true}}`;
+const desktop = `window.desktop={config:${JSON.stringify({ token: saved.token, players: [{ id: 'p1', nome: 'Player 1', movie: fake + '?id={id}', tv: fake + '?s={season}&e={episode}&id={id}' }] })},preview:'',dados:null,imported(){},save(c){window.salvo=c},resize(){},versao:'0',onUpdate(f){window.novaVersao=f},lookUpdate(){window.procurou=(window.procurou||0)+1},update(){window.reiniciou=true}}`;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'catalogo-pc-')), sleep = ms => new Promise(r => setTimeout(r, ms));
 const VK = { Escape: 27, Enter: 13, Backspace: 8, '/': 191, ArrowDown: 40 };
 let ws, seq = 0;
@@ -74,11 +74,39 @@ const cenarios = {
     await t.click(q('.card .corner')); await t.check("Store.list('favorites').length===1&&now().name==='filmes'", 'coração favorita sem abrir');
     await t.click(tab('favoritos')); await t.check(`${V}.querySelectorAll('.card').length===1&&${q('.card')}.title===${JSON.stringify(first)}`, 'aparece em Favoritos');
   },
+  async players(t) {
+    const src = "document.querySelector('iframe').src", ask = "document.querySelector('.ask')", opt = n => `${ask}.querySelectorAll('.opt')[${n}]`, next = q('.pbar [title="Próximo episódio"]');
+    await t.js("play({type:'tv',id:1396,title:'Breaking Bad',season:1,episode:1})"); await t.check(`!${ask}&&now().name==='player'&&!${q('.pbar [title="Trocar player"]')}`, 'com um player só, não pergunta'); await t.js('back()');
+    await t.js(`CONFIG.players.push({id:'p2',nome:'Reserva',movie:'',tv:'${fake}?b=1&s={season}&e={episode}&id={id}'},{id:'p3',nome:'Terceiro',movie:'${fake}?c=1&id={id}',tv:''})`);
+    await t.js("detail('tv',1396)"); await t.wait(q('.btn.main'), 'detalhes'); await t.js("Store.remove('watching','tv',1396)"); await t.click(q('.eps .card:nth-child(1)'));
+    await t.check(`${ask}&&${ask}.querySelectorAll('.opt').length===2&&now().name==='detalhes'`, 'primeira vez pergunta, só com os players de série'); await t.shot('escolher');
+    await t.s('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27 }); await t.s('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(150); await t.check(`!${ask}&&now().name==='detalhes'`, 'Esc desiste sem sair da tela');
+    await t.click(q('.eps .card:nth-child(1)')); await t.click(opt(1)); await t.check(`now().name==='player'&&/b=1&s=1&e=1&/.test(${src})`, 'abre no escolhido');
+    await t.wait(`!${next}.disabled`, 'próximo disponível'); await t.click(next); await t.check(`!${ask}&&/b=1&s=1&e=2&/.test(${src})`, 'próximo episódio usa o mesmo, sem perguntar');
+    await t.wait(`!${next}.disabled`, 'próximo disponível de novo'); await t.js("window.dispatchEvent(new MessageEvent('message',{data:'{\"event\":\"ended\"}',source:document.querySelector('iframe').contentWindow}))"); await t.click(q('.offer .main')); await t.check(`!${ask}&&/b=1&s=1&e=3&/.test(${src})`, 'ao acabar o episódio também');
+    await t.js('back()'); await t.js("play({type:'tv',id:1396,title:'Breaking Bad',season:2,episode:1})"); await t.check(`!${ask}&&/b=1&s=2&e=1&/.test(${src})`, 'outra temporada também');
+    await t.click(q('.pbar [title="Trocar player"]')); await t.check(`${opt(1)}.getAttribute('aria-selected')==='true'`, 'mostra o atual'); await t.click(opt(0)); await t.check(`!/b=1/.test(${src})&&/s=2&e=1&/.test(${src})`, 'troca sem mudar de episódio'); await t.shot('player-trocar');
+    await t.js('back()'); await t.js("play({type:'tv',id:1396,title:'Breaking Bad',season:2,episode:2})"); await t.check(`!${ask}&&!/b=1/.test(${src})`, 'a troca fica guardada'); await t.js('back()');
+    await t.js("play({type:'tv',id:1399,title:'Game of Thrones',season:1,episode:1})"); await t.check(ask, 'outra série pergunta de novo'); await t.js(`${ask}.close()`);
+    await t.js("CONFIG.players.splice(0,1);play({type:'tv',id:1396,title:'Breaking Bad',season:2,episode:3})"); await t.check(`!${ask}&&/b=1/.test(${src})`, 'player removido: usa o que sobrou'); await t.js('back()');
+    await t.js("CONFIG.players.forEach(function(p){p.movie='https://a.exemplo/{id}';p.tv=''});settings(false)"); await t.check(`${V}.querySelectorAll('.players .one').length===2`, 'os dois nos ajustes'); await t.click(q('.under .btn')); await t.check(`${V}.querySelectorAll('.players .one').length===3`, 'botão adiciona outro'); await t.shot('players');
+    const last = `[].slice.call(${V}.querySelectorAll('.players .one:last-child input'))`;
+    await t.js(`${last}[0].value='Novo';${last}[1].value='http://x.com';document.querySelector('.form').requestSubmit()`); await t.check(`/Novo/.test(${q('.bad')}.textContent)`, 'o erro diz qual player');
+    await t.click(q('.players .one:last-child .top .link')); await t.check(`${V}.querySelectorAll('.players .one').length===2`, 'remover');
+    await t.size(500, 700); await t.check(noSide, 'cabe na janela estreita');
+  },
+  async atualizar(t) {
+    const b = "document.querySelector('.look')", has = async (o, re, what) => { await t.js(`novaVersao(${JSON.stringify(o)})`); await t.check(`${re}.test(${b}.textContent)`, what); };
+    await t.click("document.querySelector('.right>.icon')"); await t.check(`/Procurar atualização/.test(${b}.textContent)`, 'botão no painel'); await t.click(b); await t.check('window.procurou===1', 'o clique procura');
+    await has({ fase: 'procurando' }, '/Procurando/', 'procurando'); await t.click(b); await t.check('window.procurou===1', 'não procura duas vezes');
+    await has({ fase: 'atual' }, '/mais nova/', 'já atualizado'); await has({ fase: 'erro' }, '/Não deu/', 'erro'); await has({ fase: 'baixando', versao: '9.9.9', pct: 40 }, '/9\\.9\\.9.*40%/', 'andamento'); await t.shot('atualizar');
+    await has({ fase: 'pronta', versao: '9.9.9' }, '/Reiniciar e instalar a 9/', 'pronta'); await t.check("document.querySelector('.update')", 'aviso aparece'); await t.click(b); await t.check('window.reiniciou', 'instala');
+  },
   async filme(t) {
     await t.js("detail('movie',557)"); await t.wait(`${q('.acts')}&&${V}.querySelectorAll('.face').length>5&&${q('.card.here')}`, 'detalhes, elenco e coleção'); await t.shot('filme');
     await t.click(q('.names .link')); await t.wait(`now().name==='pessoa'&&${V}.querySelectorAll('.grid .card:not(.ghost)').length>3`, 'direção abre a pessoa');
     await t.js('back()'); await t.click(q('.face')); await t.wait(`now().name==='pessoa'&&${q('.link')}&&${V}.querySelectorAll('.grid .card:not(.ghost)').length>5`, 'ator'); await t.shot('pessoa');
-    await t.js('back()'); await t.js(`CONFIG.movie='${fake}?id={id}'`); await t.js(`${V}.scrollTop=0`); await t.click(q('.btn.main'));
+    await t.js('back()'); await t.js(`${V}.scrollTop=0`); await t.click(q('.btn.main'));
     await t.wait("now().name==='player'&&/id=557/.test(document.querySelector('iframe').src)", 'Assistir abre o player');
     await t.check("header.hidden", 'o player esconde a barra do app');
     for (const [w, h] of [[1920, 1080], [1000, 640], [420, 300]]) {
@@ -89,7 +117,7 @@ const cenarios = {
     await t.check("Store.list('watching')[0].id===557", 'entra em Continue assistindo');
   },
   async serie(t) {
-    await t.js(`CONFIG.tv='${fake}?s={season}&e={episode}&id={id}';detail('tv',1396)`);
+    await t.js(`detail('tv',1396)`);
     await t.wait(`${q('.btn.main')}&&/Assistir T1 E1/.test(${q('.btn.main')}.textContent)`, 'Assistir T1 E1'); 
     await t.choose(q('.tools .pick'), 'Temporada 2'); await t.wait(`/Assistir T2 E1/.test(${q('.btn.main')}.textContent)&&${V}.querySelectorAll('.eps .card:not(.ghost)').length===13`, 'temporada 2 carrega');
     await t.check(`/13 episódios/.test(${q('.state')}.textContent)&&/Marcar temporada como assistida/.test(${q('.tools .btn')}.textContent)`, 'estado inicial da temporada');
@@ -176,7 +204,7 @@ const cenarios = {
     await t.click("document.querySelector('.hero .in:not(.out) .round')"); await t.check("Store.list('favorites').length===1&&document.querySelector('.hero .in:not(.out) .round.on')", 'favoritar no destaque');
     await t.click("document.querySelector('.right>.icon')"); await t.check("document.querySelector('.panel')", 'painel da janela'); await t.shot('painel'); await t.click("document.querySelector('.check input')"); await t.check('!Previa.on', 'prévias desligadas');
     await t.size(420, 700); await sleep(200); await t.check("(function(){var r=document.querySelector('.panel').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()", 'painel cabe na janela estreita');
-    await t.js('closePopup();novaVersao()'); await t.check("(function(){var r=document.querySelector('.update').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})()", 'aviso de versão nova cabe'); await t.click("document.querySelector('.update .main')"); await t.check('window.reiniciou', 'Reiniciar pede a atualização');
+    await t.js('closePopup();novaVersao({fase:"pronta",versao:"9.9.9"})'); await t.check("(function(){var r=document.querySelector('.update').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})()", 'aviso de versão nova cabe'); await t.click("document.querySelector('.update .main')"); await t.check('window.reiniciou', 'Reiniciar pede a atualização');
   },
   async cache(t) {
     await t.js("nav('filmes')"); await t.wait(`${V}.querySelectorAll('.card:not(.ghost)').length>100`, 'Filmes carregado'); await sleep(600);

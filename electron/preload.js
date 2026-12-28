@@ -4,7 +4,8 @@ const start = ipcRenderer.sendSync('inicio') || { config: {} };
 contextBridge.exposeInMainWorld('desktop', {
   config: start.config, preview: start.preview, dados: start.dados,
   versao: start.versao, webview: true,
-  onUpdate: fn => ipcRenderer.on('versao-nova', () => fn()),
+  onUpdate: fn => ipcRenderer.on('atualizacao', (ev, o) => fn(o)),
+  lookUpdate: () => ipcRenderer.send('procurar'),
   update: () => ipcRenderer.send('atualizar'),
   imported: () => ipcRenderer.send('importado'),
   save: c => ipcRenderer.invoke('config', c),

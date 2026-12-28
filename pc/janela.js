@@ -42,7 +42,7 @@ function windowPanel() {
     el.replaceChildren(preview, h('div.cap', {}, 'Formato da janela'), group('Formato', SHAPES, v => v === shape, v => { shape = v; apply(); }),
       h('div.cap', {}, 'Tamanho'), group('Tamanho', SIZES, near, v => { pct = v; apply(); }), range,
       h('label.check', {}, clips, h('span', {}, 'Prévias no Início', h('small', {}, 'Toca o trailer, sem som, após alguns segundos'))),
-      h('button.opt', { type: 'button', onclick: () => { closePopup(); settings(false); } }, 'Conta e player'), h('p.muted.version', {}, 'Versão ' + desktop.versao));
+      h('button.opt', { type: 'button', onclick: () => { closePopup(); settings(false); } }, 'Conta e player'), updateButton(), h('p.muted.version', {}, 'Versão ' + desktop.versao));
     if (popup && popup.el === el) placePopup();
   }
   el.redraw = () => { pct = currentPct(shape); draw(); };
@@ -50,6 +50,23 @@ function windowPanel() {
   return el;
 }
 
+/* ---- Atualização: o programa procura e baixa sozinho; o botão mostra em que pé está ---- */
+let update = { fase: '' };
+const updateText = () => ({ procurando: 'Procurando…', atual: 'Você já tem a versão mais nova', baixando: `Baixando a versão ${update.versao}… ${update.pct || 0}%`, pronta: `Reiniciar e instalar a ${update.versao}`,
+  erro: 'Não deu para procurar. Tentar de novo', dev: 'Só funciona no app instalado' })[update.fase] || 'Procurar atualização';
+function updateButton() {
+  const b = h('button.opt.look', { type: 'button', onclick: () => { if (update.fase === 'pronta') desktop.update(); else if (update.fase !== 'procurando' && update.fase !== 'baixando') desktop.lookUpdate(); } });
+  b.draw = () => { b.textContent = updateText(); b.setAttribute('aria-live', 'polite'); };
+  b.draw();
+  return b;
+}
+function updateChanged(o) {
+  const ready = o.fase === 'pronta' && update.fase !== 'pronta';
+  update = o;
+  const b = document.querySelector('.look');
+  if (b) b.draw();
+  if (ready) updateReady();
+}
 /** Aviso discreto; quem ignorar recebe a versão nova ao fechar o app. Durante o vídeo, espera. */
 function updateReady() {
   if (now().name === 'player') { setTimeout(updateReady, 60000); return; }
@@ -59,7 +76,7 @@ function updateReady() {
 }
 
 function startWindow() {
-  desktop.onUpdate(updateReady);
+  desktop.onUpdate(updateChanged);
   addEventListener('resize', () => { if (popup && popup.el.redraw && !popup.el.matches(':active')) popup.el.redraw(); });
   document.addEventListener('fullscreenchange', () => {
     document.documentElement.classList.toggle('fs', isFull());

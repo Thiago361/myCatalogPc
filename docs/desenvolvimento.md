@@ -10,7 +10,7 @@ npm run instalador   # gera instalador/
 
 ## Versões
 
-Cada commit na `main` gera e publica uma versão nova (`.github/workflows/publicar.yml`), exceto quando só muda a documentação. O app procura atualizações ao abrir e a cada 3 horas, baixa em segundo plano e instala ao fechar ou em **Reiniciar**.
+Cada commit na `main` gera e publica uma versão nova (`.github/workflows/publicar.yml`), exceto quando só muda a documentação. O app procura atualizações ao abrir e a cada 3 horas, baixa em segundo plano e instala ao fechar ou em **Reiniciar**. O botão **Procurar atualização**, no painel do ícone de monitor, faz isso na hora e mostra o andamento.
 
 ## Destaque do Início
 
@@ -23,6 +23,8 @@ O YouTube recusa tocar em arquivo local, então o programa serve a página da pr
 ## Player
 
 O endereço cadastrado abre em uma `<webview>`, dentro da janela. Ela só aceita `https`, não abre outras janelas e não tem acesso ao programa. `electron/aviso.js` roda ao lado da página e avisa quando o vídeo acaba, para oferecer o próximo episódio; `electron/main.js` repassa Esc e F11, que com o foco no vídeo não chegariam às telas. Fora do Electron, como nos testes, é um iframe.
+
+Pode haver vários players, em `players` no `config.json`. Quando mais de um serve, `pc/player.js` pergunta na primeira vez e guarda a escolha por título, em `escolhas`; os próximos episódios usam o mesmo.
 
 ## Cache
 

@@ -10,16 +10,22 @@ app.commandLine.appendSwitch('disk-cache-size', String(1 << 30));
 const file = name => path.join(app.getPath('userData'), name);
 const read = (name, other) => { try { return JSON.parse(fs.readFileSync(file(name), 'utf8')); } catch { return other; } };
 const write = (name, data) => { fs.writeFileSync(file(name) + '.tmp', JSON.stringify(data, null, 2)); fs.renameSync(file(name) + '.tmp', file(name)); };
-/** Só o que a tela de ajustes conhece, e só endereços https. */
+/** Só o que a tela de ajustes conhece, e só endereços https. Antes havia um player só, em movie e tv. */
 function clean(c) {
-  const text = v => String(v || '').trim().slice(0, 2000), link = v => /^https:\/\//i.test(text(v)) ? text(v) : '';
-  return { token: text((c || {}).token), movie: link((c || {}).movie), tv: link((c || {}).tv) };
+  c = c || {};
+  const text = v => String(v || '').trim().slice(0, 2000), link = v => /^https:\/\//i.test(text(v)) ? text(v) : '', ids = new Set();
+  const list = Array.isArray(c.players) ? c.players : [{ id: 'p1', movie: c.movie, tv: c.tv }];
+  const players = list.slice(0, 20).map((p, i) => ({ id: /^[\w-]{1,20}$/.test((p || {}).id) ? p.id : 'p' + (i + 1), nome: text((p || {}).nome).slice(0, 40) || 'Player ' + (i + 1), movie: link((p || {}).movie), tv: link((p || {}).tv) }))
+    .filter(p => (p.movie || p.tv) && !ids.has(p.id) && ids.add(p.id));
+  return { token: text(c.token), players };
 }
 
-/** Player padrão deste computador (padrao.json, na pasta de dados; não vai no instalador): vale quando o campo está vazio. */
+/** Player padrão deste computador (padrao.json, na pasta de dados; não vai no instalador): vale quando não há nenhum cadastrado. */
 function config() {
-  const c = clean(read('config.json', {})), base = clean(read('padrao.json', {}));
-  return { token: c.token, movie: c.movie || base.movie, tv: c.tv || base.tv, padrao: { movie: base.movie, tv: base.tv } };
+  const old = read('config.json', {}), c = clean(old), base = clean(read('padrao.json', {})).players[0] || { movie: '', tv: '' };
+  if (!c.players.length && (base.movie || base.tv)) c.players = [base];
+  else if (!Array.isArray(old.players)) for (const p of c.players) { p.movie ||= base.movie; p.tv ||= base.tv; } // no formato antigo, o campo vazio usava o padrão
+  return { ...c, padrao: { movie: base.movie, tv: base.tv } };
 }
 
 let win, preview = '';
@@ -90,15 +96,27 @@ ipcMain.on('tamanho', (ev, w, h) => {
 
 /** Baixa a versão nova em segundo plano. Ela entra ao fechar o app, ou na hora se a pessoa pedir. */
 function updates() {
+  let state = { fase: '' }, asked = false, look = () => tell({ fase: 'dev' });
+  function tell(o) { state = o; if (win && !win.isDestroyed()) win.webContents.send('atualizacao', o); }
+  ipcMain.on('procurar', ev => { if (ours(ev)) { asked = true; look(); } });
   if (!app.isPackaged || process.env.CATALOGO_DADOS && !process.env.CATALOGO_ATUALIZAR) return; // nem no desenvolvimento nem nos testes, a não ser que peçam
   const { autoUpdater } = require('electron-updater');
-  let ready = false;
-  autoUpdater.on('error', () => {}); // sem internet ou GitHub fora do ar: tenta de novo depois
-  autoUpdater.on('update-downloaded', () => { ready = true; if (win && !win.isDestroyed()) win.webContents.send('versao-nova'); });
-  ipcMain.on('atualizar', ev => { if (ours(ev) && ready) autoUpdater.quitAndInstall(true, true); });
-  const look = () => { if (!ready) autoUpdater.checkForUpdates().catch(() => {}); };
-  setTimeout(look, 5000);
-  setInterval(look, 3 * 60 * 60 * 1000);
+  const busy = () => ['procurando', 'baixando', 'pronta'].includes(state.fase);
+  const failed = () => { if (state.fase !== 'pronta') tell({ fase: asked ? 'erro' : '' }); }; // sem internet ou GitHub fora do ar: só avisa quem pediu
+  autoUpdater.on('error', failed);
+  autoUpdater.on('update-not-available', () => tell({ fase: 'atual' }));
+  autoUpdater.on('update-available', i => tell({ fase: 'baixando', versao: i.version, pct: 0 }));
+  autoUpdater.on('download-progress', p => { if (state.fase === 'baixando') tell({ ...state, pct: Math.floor(p.percent) }); });
+  autoUpdater.on('update-downloaded', i => tell({ fase: 'pronta', versao: i.version }));
+  ipcMain.on('atualizar', ev => { if (ours(ev) && state.fase === 'pronta') autoUpdater.quitAndInstall(true, true); });
+  look = () => {
+    if (busy()) return tell(state);
+    tell({ fase: 'procurando' });
+    autoUpdater.checkForUpdates().catch(failed);
+  };
+  const alone = () => { if (!busy()) { asked = false; look(); } };
+  setTimeout(alone, 5000);
+  setInterval(alone, 3 * 60 * 60 * 1000);
 }
 
 /** O YouTube não toca em arquivo local; a prévia sai deste endereço, visível só neste computador. */

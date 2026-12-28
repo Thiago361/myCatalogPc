@@ -2,6 +2,8 @@
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), sleep = ms => new Promise(r => setTimeout(r, ms));
 const root = path.join(__dirname, '..'), exe = process.argv[2] || require('electron'), data = fs.mkdtempSync(path.join(os.tmpdir(), 'catalogo-app-'));
 const secret = JSON.parse(fs.readFileSync(path.join(process.env.APPDATA, 'Meu Catalogo', 'config.json'), 'utf8')); // a chave já cadastrada neste computador
+if (secret.players) secret.movie = (secret.players.find(p => p.movie) || {}).movie || ''; // no formato antigo havia um player só
+secret.movie = secret.movie || 'https://padrao.exemplo/outro/{id}';
 const bad = [], T0 = Date.now(); let total = 0, proc;
 async function start() {
   try { fs.unlinkSync(path.join(data, 'DevToolsActivePort')); } catch {}
@@ -41,7 +43,7 @@ async function start() {
     if (!ok) { tries.push(await a.js("document.querySelector('.hero .in:not(.out) h1').textContent+' '+ouvi+' falhas '+Previa.failed+' quadros '+document.querySelectorAll('.film iframe').length+' foco '+document.hasFocus()+' oculto '+document.hidden")); await a.js("document.querySelector('.ctl [title=Próximo]').click()"); }
   }
   if (!ok) bad.push('trailer real não tocou'); if (tries.length) console.log('trailer, tentativas:', tries.join(' | ')); await sleep(1500); await a.shot('programa-trailer');
-  await a.until(`CONFIG.movie===${JSON.stringify(secret.movie)}&&CONFIG.tv==='https://padrao.exemplo/s/{id}/{season}/{episode}'`, 'o trocado vale; o vazio usa o padrão');
+  await a.until(`CONFIG.players.length===1&&CONFIG.players[0].movie===${JSON.stringify(secret.movie)}&&CONFIG.players[0].tv===''`, 'vale o que foi salvo');
   await a.js("settings(false)"); await a.js("[].find.call(document.querySelectorAll('.form .link'),function(b){return /padrão/.test(b.textContent)}).click()"); await a.until("document.querySelectorAll('.field input')[1].value==='https://padrao.exemplo/f/{id}'", 'voltar ao padrão'); await a.js('back()');
   await a.js("play({type:'movie',id:557,title:'Homem-Aranha',minutes:121})"); await a.until("now().name==='player'", 'player abre'); await sleep(6000); await a.shot('programa-player');
   await a.js("window.open('https://example.com')"); await a.js("location.href='https://example.com'"); await sleep(800);
