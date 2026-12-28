@@ -40,6 +40,26 @@ function scene(type, o) {
   return early(press(h('div.card.scenic', { title: titleOf(o) }, h('div.pic', {}, img('w780', o.backdrop_path || o.poster_path),
     h('div.over', {}, h('div.name', {}, titleOf(o)), h('div.sub', {}, h('span', {}, about(o, 2)), score(o))), heart(type, o))), () => detail(type, o.id)), type, o);
 }
+/** Nome que não cabe em uma linha: desliza até o fim e volta enquanto o mouse, ou o foco do teclado, está no cartão. */
+let sliding = null;
+function slideName(card) {
+  if (sliding && sliding.card === card) return;
+  if (sliding) {
+    sliding.move.cancel();
+    sliding.name.classList.remove('slide');
+    sliding.name.textContent = sliding.name.textContent;
+    sliding = null;
+  }
+  const name = card && !card.matches('.face,.ghost') && card.querySelector('.name');
+  if (!name) return;
+  const extra = name.scrollWidth - name.clientWidth;
+  if (extra < 1) return;
+  const text = h('span', {}, name.textContent), go = Math.max(700, extra * 22), all = go * 2 + 1900; // 45 px por segundo, com pausa nas pontas
+  name.replaceChildren(text);
+  name.classList.add('slide');
+  const end = `translateX(${-extra - 2}px)`;
+  sliding = { card, name, move: text.animate([{ transform: 'none', offset: 0 }, { transform: 'none', offset: 400 / all }, { transform: end, offset: (400 + go) / all }, { transform: end, offset: (1500 + go) / all }, { transform: 'none', offset: (1500 + go * 2) / all }, { transform: 'none', offset: 1 }], { duration: all, iterations: Infinity }) };
+}
 function early(c, type, o) {
   let t; // parou em cima: já deixa os detalhes no cache
   c.onmouseenter = () => { t = setTimeout(() => api(type + '/' + o.id, DETAIL(type === 'tv')).catch(() => {}), 120); };
@@ -459,6 +479,9 @@ function start() {
     return b;
   })), h('div.right', {}, box, mode));
 
+  views.addEventListener('mouseover', ev => slideName(ev.target.closest('.card')));
+  views.addEventListener('mouseleave', () => slideName(null));
+  views.addEventListener('focusin', ev => { if (ev.target.matches(':focus-visible')) slideName(ev.target.closest('.card')); });
   document.addEventListener('keydown', ev => {
     const typing = ev.target.matches && ev.target.matches('input');
     if (ev.key === 'F11') { ev.preventDefault(); if (isFull() || now().name === 'player') toggleFull(); }

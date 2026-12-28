@@ -85,13 +85,20 @@ const cenarios = {
     await t.click(`[].find.call(${V}.querySelectorAll('.chip'),function(b){return b.textContent==='Terror'})`); await load(15, 'gênero'); await t.check(`/^FilmesTerror$/.test(${q('h1')}.textContent)&&/Terror/.test(document.title)&&/FlixAll/.test(document.title)&&${V}.querySelectorAll('.leads .card').length===3`, 'gênero abre a lista filtrada');
     await t.choose(`${V}.querySelectorAll('.pick')[1]`, 'Todos'); await t.choose(`${V}.querySelectorAll('.pick')[3]`, 'Mais bem avaliados'); await load(15, 'lista refeita'); await t.check(`/^FilmesMais bem avaliados$/.test(${q('h1')}.textContent)`, 'o título acompanha os filtros');
     await t.check(`(function(l){return new Set(l).size===l.length})([].map.call(${V}.querySelectorAll('.card:not(.ghost) .name'),function(e){return e.closest('.card').title+e.closest('.card').textContent}))`, 'nenhum título repetido');
+    await t.js("nav('explorar')"); await load(15, 'Explorar'); await t.size(900, 700); await sleep(200);
+    await t.check(`(function(l){return l.length>10&&l.every(function(e){return e.offsetHeight<parseFloat(getComputedStyle(e).lineHeight)*1.5})})([].slice.call(${V}.querySelectorAll('.card:not(.ghost) .name')))`, 'todos os nomes em uma linha');
+    const long = `[].find.call(${V}.querySelectorAll('.grid .card .name'),function(e){return e.scrollWidth>e.clientWidth+4||e.matches('.slide')})`, x = `new DOMMatrix(getComputedStyle(document.querySelector('.name.slide span')).transform).e`;
+    await t.js(`window.nome=${long};window.texto=nome.textContent`); await t.over("nome.closest('.card')"); await t.wait(`document.querySelector('.name.slide')===nome&&${x}<-3`, 'nome longo desliza com o mouse', 3000); await t.shot('deslizar');
+    await t.wait(`(function(a,b){return a.right<=b.right+1})(nome.firstChild.getBoundingClientRect(),nome.getBoundingClientRect())`, 'até mostrar o fim', 9000);
+    await t.s('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 300, y: 20 }); await sleep(100); await t.check("!document.querySelector('.name.slide')&&nome.textContent===texto&&!nome.children.length", 'ao tirar o mouse, volta ao normal');
+    await t.js("nav('filmes')"); await t.js("back()"); await t.js('back()');
     for (const [w, h] of [[1920, 1040], [800, 600], [420, 760]]) { await t.size(w, h); await sleep(120); await t.check(noSide, `lista cabe em ${w}x${h}`); }
   },
   async players(t) {
     const src = "document.querySelector('iframe').src", ask = "document.querySelector('.ask')", opt = n => `${ask}.querySelectorAll('.opt')[${n}]`, next = q('.pbar [title="Próximo episódio"]');
     await t.js("play({type:'tv',id:1396,title:'Breaking Bad',season:1,episode:1})"); await t.check(`!${ask}&&now().name==='player'&&!${q('.pbar [title="Trocar player"]')}`, 'com um player só, não pergunta'); await t.js('back()');
     await t.js(`CONFIG.players.push({id:'p2',nome:'Reserva',movie:'',tv:'${fake}?b=1&s={season}&e={episode}&id={id}'},{id:'p3',nome:'Terceiro',movie:'${fake}?c=1&id={id}',tv:''})`);
-    await t.js("detail('tv',1396)"); await t.wait(q('.btn.main'), 'detalhes'); await t.js("Store.remove('watching','tv',1396)"); await t.click(q('.eps .card:nth-child(1)'));
+    await t.js("detail('tv',1396)"); await t.wait(q('.eps .card:not(.ghost)'), 'episódios'); await t.js("Store.remove('watching','tv',1396)"); await t.click(q('.eps .card:nth-child(1)'));
     await t.check(`${ask}&&${ask}.querySelectorAll('.opt').length===2&&now().name==='detalhes'`, 'primeira vez pergunta, só com os players de série'); await t.shot('escolher');
     await t.s('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27 }); await t.s('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(150); await t.check(`!${ask}&&now().name==='detalhes'`, 'Esc desiste sem sair da tela');
     await t.click(q('.eps .card:nth-child(1)')); await t.click(opt(1)); await t.check(`now().name==='player'&&/b=1&s=1&e=1&/.test(${src})`, 'abre no escolhido');

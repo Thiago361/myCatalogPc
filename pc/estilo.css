@@ -189,7 +189,8 @@ h2{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-
 .pic img.ok{opacity:1}
 .card:hover .pic img{filter:brightness(1.12)}
 .card .name{margin-top:10px;font-size:14px;font-weight:600;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.grid .name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.card .name.slide{text-overflow:clip}
+.name.slide>span{display:inline-block}
 .card .sub:has(span){display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sub span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .score{display:inline-flex;align-items:center;gap:4px;flex:none;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
@@ -218,7 +219,7 @@ h2{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-
 .scenic,.scenic .pic{border-radius:12px}
 .scenic .pic{aspect-ratio:16/9}
 .scenic .over{position:absolute;inset:auto 0 0;padding:56px 16px 13px;background:linear-gradient(transparent,rgba(10,10,14,.62) 45%,rgba(10,10,14,.93))}
-.scenic .name{margin:0;font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-size:clamp(17px,1.45vw,23px);font-weight:700;line-height:1.18;letter-spacing:-.012em;white-space:normal;text-wrap:balance;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.scenic .name{margin:0;font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-size:clamp(17px,1.45vw,23px);font-weight:700;line-height:1.18;letter-spacing:-.012em}
 .scenic .sub{margin-top:5px;font-size:13px;color:var(--soft)}
 .scenic.ghost>:not(.pic){display:none}
 .leads{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap);margin-bottom:28px}
