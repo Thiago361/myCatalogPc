@@ -1,6 +1,6 @@
 /* Destaque do Início: carrossel com imagem grande e, para quem fica, a prévia do trailer. */
 
-/* ---- Prévia: um trailer por vez, criado só na hora de tocar e removido ao sair ---- */
+/* ---- Prévia: um trailer por vez. O player fica entre um título e outro e sai com o destaque ---- */
 const Previa = {
   url: desktop.preview, // página servida por electron/main.js: o YouTube não toca em arquivo local
   weak: (navigator.hardwareConcurrency || 8) <= 2 || !!(navigator.connection && navigator.connection.saveData),
@@ -13,38 +13,55 @@ const Previa = {
     const l = (d.videos && d.videos.results || []).filter(v => v.site === 'YouTube' && kinds[v.type]).sort((a, b) => score(b) - score(a));
     return l.length ? l[0].key : null;
   },
-  /** Toca em box. fn recebe 'playing', 'ended' ou 'error'. Devolve {stop, sound}. */
-  play(box, key, fn) {
+  /** Player aberto: {box, frame, size, ready}. */
+  live: null,
+  open(box, key) {
     const small = (navigator.hardwareConcurrency || 8) <= 4, w = small ? 1280 : 2560, height = w * 9 / 16; // o YouTube escolhe a qualidade por este tamanho: 720p ou 1440p, se houver
     const frame = h('iframe', { title: 'Prévia', tabIndex: -1, allow: 'autoplay *; encrypted-media *', width: w, height });
-    let over = false;
     const fit = () => { frame.style.transform = `translate(-50%,-50%) scale(${Math.max(box.clientWidth / w, box.clientHeight / (w / 2.39)) * 1.02})`; }; // cobre também as faixas pretas
-    const size = new ResizeObserver(fit), late = setTimeout(() => end('error'), 20000);
+    const live = Previa.live = { box, frame, size: new ResizeObserver(fit), ready: false };
+    frame.onload = () => { live.ready = true; };
+    frame.src = Previa.url + 'trailer.html?v=' + encodeURIComponent(key) + '&q=' + (small ? 'hd720' : 'hd1080');
+    box.append(frame);
+    live.size.observe(box);
+  },
+  /** Fecha o player; some suavemente antes de sair. */
+  close() {
+    const live = Previa.live;
+    if (!live) return;
+    Previa.live = null;
+    live.size.disconnect();
+    if (live.frame.contentWindow) live.frame.contentWindow.postMessage('stop', '*');
+    live.frame.classList.remove('ok');
+    setTimeout(() => live.frame.remove(), 500);
+  },
+  /** Toca em box, no player já aberto se houver. fn recebe 'playing', 'ended' ou 'error'. Devolve {stop, sound}. */
+  play(box, key, fn) {
+    if (Previa.live && (Previa.live.box !== box || !Previa.live.ready || !Previa.live.frame.contentWindow)) Previa.close();
+    if (Previa.live) Previa.live.frame.contentWindow.postMessage('load ' + key, '*'); else Previa.open(box, key);
+    const { frame } = Previa.live, tell = m => { if (frame.contentWindow) frame.contentWindow.postMessage(m, '*'); };
+    let over = false;
+    const late = setTimeout(() => end('error'), 20000);
     function heard(ev) {
       if (ev.source !== frame.contentWindow || over) return;
       if (ev.data === 'playing') { clearTimeout(late); Previa.failed = 0; frame.classList.add('ok'); fn('playing'); }
       if (ev.data === 'ended' || ev.data === 'error') end(ev.data);
     }
     function end(why) {
-      if (why === 'error') Previa.failed++;
       stop();
+      if (why === 'error') { Previa.failed++; Previa.close(); }
       fn(why);
     }
     function stop() {
       if (over) return;
       over = true;
       clearTimeout(late);
-      size.disconnect();
       removeEventListener('message', heard);
-      if (frame.contentWindow) frame.contentWindow.postMessage('mute', '*');
       frame.classList.remove('ok');
-      setTimeout(() => frame.remove(), 500); // some suavemente antes de sair
+      tell('stop');
     }
     addEventListener('message', heard);
-    frame.src = Previa.url + 'trailer.html?v=' + encodeURIComponent(key) + '&q=' + (small ? 'hd720' : 'hd1080');
-    box.append(frame);
-    size.observe(box);
-    return { stop, sound: on => frame.contentWindow.postMessage(on ? 'unmute' : 'mute', '*') };
+    return { stop, sound: on => tell(on ? 'unmute' : 'mute') };
   }
 };
 
@@ -73,15 +90,15 @@ function rating(type, d) {
 
 /* ---- Carrossel ---- */
 function hero() {
-  const WAIT = 1500, STILL = 11000, CLIP = 45000; // espera para carregar a prévia, que aparece uns 5 s depois, tempo só com imagem, tempo com a prévia
+  const WAIT = 200, STILL = 11000, CLIP = 45000; // espera para carregar a prévia (passar rápido pelos títulos não carrega todos), tempo só com imagem, tempo com a prévia
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  // O vídeo toca atrás da imagem, que some quando ele está nítido e sem o ícone do YouTube.
+  // O vídeo toca atrás da imagem, que some assim que ele está nítido.
   const scene = h('div.scene'), film = h('div.film'), texts = h('div.texts.pad'), dots = h('div.dots');
   const sound = h('button.icon', { hidden: true, onclick: () => setSound(!loud) });
   const ctl = h('div.ctl', {}, sound, h('button.icon', { title: 'Anterior', 'aria-label': 'Destaque anterior', onclick: () => step(-1) }, icon('back')), dots,
     h('button.icon', { title: 'Próximo', 'aria-label': 'Próximo destaque', onclick: () => step(1) }, icon('next')));
   const box = h('section.hero', { 'aria-label': 'Destaques', 'aria-roledescription': 'carrossel' }, film, scene, h('div.shade'), texts, ctl);
-  let list = [], at = -1, turn = 0, awake = false, hold = false, loud = false, clip = null, timer = 0, bar = null, playing = false;
+  let list = [], at = -1, turn = 0, awake = false, hold = false, loud = false, clip = null, timer = 0, bar = null, playing = false, drawn = null;
 
   const load = x => x.d ||= api(x.type + '/' + x.o.id, DETAIL(x.type === 'tv')).catch(() => { x.d = null; return {}; });
   const picture = x => {
@@ -112,6 +129,13 @@ function hero() {
     sound.hidden = true;
     box.classList.remove('playing');
   }
+  /** Para e fecha o player: o destaque saiu da vista ou as prévias foram desligadas. */
+  function sleep() {
+    const was = playing;
+    stopClip();
+    Previa.close();
+    if (was) clock(STILL);
+  }
   function arm() {
     clearTimeout(timer);
     if (!awake || calm || clip || !list[at] || !Previa.on) return;
@@ -119,8 +143,9 @@ function hero() {
     timer = setTimeout(async () => {
       const key = Previa.key(await load(list[at]));
       if (mine !== turn || !awake || clip || !key || list[at].mute) return;
-      clip = Previa.play(film, key, what => {
-        if (mine !== turn) return;
+      clip = Previa.play(film, key, async what => {
+        await drawn; // o vídeo pode ficar pronto antes da imagem e do texto
+        if (mine !== turn || !clip) return;
         if (what === 'playing') {
           if (playing) return;
           playing = true;
@@ -190,7 +215,10 @@ function hero() {
   async function show(i, dir) {
     const mine = ++turn, x = list[i];
     at = i;
+    let done;
+    drawn = new Promise(ok => { done = ok; });
     stopClip();
+    arm();
     if (bar) bar.cancel();
     bar = null;
     [...dots.children].forEach((d, k) => d.setAttribute('aria-current', String(k === i)));
@@ -207,7 +235,7 @@ function hero() {
     setTimeout(() => below.forEach(e => e.remove()), 1000);
     if (!got[0]) load(x).then(d => { if (mine === turn && d.id) { const full = words(x, d); full.classList.add('still'); next.replaceWith(full); fit(); } }); // detalhes chegaram depois
     clock(STILL);
-    arm();
+    done();
     const after = list[(i + 1) % list.length]; // só o próximo fica preparado; nenhum vídeo é adiantado
     setTimeout(() => { if (mine === turn) { load(after); picture(after); } }, 900);
   }
@@ -219,7 +247,7 @@ function hero() {
     const on = seen && !document.hidden;
     if (on === awake) return;
     awake = on;
-    if (on) { if (at >= 0 && !bar) clock(STILL); arm(); } else { const was = playing; stopClip(); if (was) clock(STILL); }
+    if (on) { if (at >= 0 && !bar) clock(STILL); arm(); } else sleep();
     tempo();
   };
   new IntersectionObserver(e => { seen = e[e.length - 1].intersectionRatio >= .5; wake(); }, { threshold: [0, .5] }).observe(box);
@@ -244,6 +272,6 @@ function hero() {
 
   /** Voltou ao Início: segue para o próximo, para nenhum título ficar fixo. */
   box.fresh = () => { if (at >= 0) step(1); };
-  box.previews = () => { if (Previa.on) arm(); else { const was = playing; stopClip(); if (was) clock(STILL); } };
+  box.previews = () => { if (Previa.on) arm(); else sleep(); };
   return box;
 }

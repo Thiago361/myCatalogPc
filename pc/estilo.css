@@ -104,8 +104,8 @@ h2{font-size:17px;font-weight:600}
 @keyframes fade{from{opacity:0}}
 @keyframes drift{from{transform:scale(1.07)}}
 .film iframe{position:absolute;left:50%;top:50%;border:0}
-.scene{transition:opacity .5s}
-.playing .scene{opacity:0;transition-duration:1.4s}
+.scene{transition:opacity .2s}
+.playing .scene{opacity:0;transition-duration:.6s}
 .shade{background:linear-gradient(0deg,var(--bg) 1%,rgba(16,16,20,.86) 16%,rgba(16,16,20,.34) 42%,transparent 66%),linear-gradient(90deg,rgba(16,16,20,.88),rgba(16,16,20,.6) 30%,transparent 64%),linear-gradient(270deg,rgba(16,16,20,.5),transparent 22%),linear-gradient(rgba(16,16,20,.74),transparent 150px)}
 .texts{position:relative;display:grid;align-items:end;width:min(100%,calc(700px + 2*var(--side)));padding-bottom:clamp(52px,9vh,96px)}
 .texts .in{grid-area:1/1;min-width:0;transition:opacity .28s,transform .28s}

@@ -42,7 +42,23 @@ function open() {
   // o player pode tentar abrir anúncios ou trocar a página: só o trailer do YouTube sai, para o navegador da pessoa
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (ev, url) => { if (url.split('#')[0] !== home) ev.preventDefault(); });
+  win.webContents.on('frame-created', (ev, { frame }) => { if (frame) frame.on('dom-ready', () => tidy(frame)); });
   win.loadURL(home);
+}
+/** Na prévia, esconde o botão do centro e o sombreado que o YouTube deixa por uns 4 s (ampliado, o sombreado mostra uma linha escura), e avisa a trailer.html que não precisa esperar por ele. */
+function tidy(frame) {
+  if (!preview || !frame.parent || !frame.parent.url.startsWith(preview) || !frame.url.startsWith('https://www.youtube-nocookie.com/embed/')) return;
+  frame.executeJavaScript(`{
+    const css = new CSSStyleSheet(), part = '.player-controls-middle';
+    css.replaceSync(part + ',.player-controls-background{display:none!important}');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
+    let left = 200;
+    const look = setInterval(() => {
+      const e = document.querySelector(part);
+      if (e && getComputedStyle(e).display === 'none') parent.postMessage('limpo', ${JSON.stringify(preview.slice(0, -1))});
+      if (e || !--left) clearInterval(look);
+    }, 50);
+  }`).catch(() => {}); // o quadro já saiu
 }
 function external(url) { if (/^https:\/\/www\.(youtube\.com\/watch\?|themoviedb\.org\/)/.test(url)) shell.openExternal(url); }
 

@@ -1,1 +1,1 @@
-<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;background:linear-gradient(120deg,#274,#725)"><script>setTimeout(()=>parent.postMessage('playing','*'),3000)</script>
+<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;background:linear-gradient(120deg,#274,#725)"><script>let t;const go=()=>{clearTimeout(t);t=setTimeout(()=>parent.postMessage('playing','*'),2000)};addEventListener('message',e=>{if(e.data==='stop')clearTimeout(t);if(/^load /.test(e.data))go()});go()</script>

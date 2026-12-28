@@ -4,48 +4,77 @@
 <title>Prévia</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000}iframe{display:block;width:100%;height:100%;border:0;pointer-events:none}</style>
 <script>
-/* Toca um vídeo do YouTube sem som e avisa a página do app: playing, ended ou error. */
-const query = new URLSearchParams(location.search), key = query.get('v') || '', LEVELS = ['hd720', 'hd1080', 'hd1440', 'hd2160', 'highres'], tell = m => parent.postMessage(m, '*');
-if (!/^[\w-]{6,20}$/.test(key)) tell('error');
-else {
-  const f = document.createElement('iframe'), YT = 'https://www.youtube-nocookie.com';
-  const send = o => f.contentWindow.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...o }), YT), run = (func, ...args) => send({ event: 'command', func, args });
-  const good = LEVELS.indexOf(query.get('q')); // só aparece a partir desta qualidade, ou após 7 s com a que houver
-  const ICON = 4200; // o ícone de pausa do YouTube fica uns 3,5 s no centro depois que o vídeo começa
-  let state, asking, shown, sharp = false, clean = false, waiting;
-  const reveal = () => { if (!shown) { shown = true; tell('playing'); } };
-  const VOLUME = 20; // de 0 a 100
-  let rising;
-  function sound() { // começa em zero e sobe em 1 segundo, sem susto
-    let v = 0;
-    clearInterval(rising);
-    run('setVolume', 0);
-    run('unMute');
-    rising = setInterval(() => { run('setVolume', ++v); if (v >= VOLUME) clearInterval(rising); }, 1000 / VOLUME);
-  }
-  f.allow = 'autoplay; encrypted-media';
-  f.src = `${YT}/embed/${key}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&playsinline=1&enablejsapi=1&start=2&origin=${encodeURIComponent(location.origin)}`;
-  f.onload = () => { asking = setInterval(send, 250, { event: 'listening' }); };
-  addEventListener('message', ev => {
-    if (ev.source === parent) { if (ev.data === 'unmute') sound(); else if (ev.data === 'mute') { clearInterval(rising); run('mute'); } return; }
-    if (ev.source !== f.contentWindow || ev.origin !== YT) return;
-    let m;
-    try { m = JSON.parse(ev.data); } catch { return; }
-    clearInterval(asking);
-    if (m.event === 'onError') return tell('error');
-    if (m.info && 'volume' in m.info) tell('volume ' + (m.info.muted ? 0 : m.info.volume));
-    const level = m.info && m.info.playbackQuality;
-    if (level) { sharp = LEVELS.indexOf(level) >= good; if (sharp && clean) reveal(); }
-    const s = m.event === 'onStateChange' ? m.info : m.info && m.info.playerState;
-    if (typeof s !== 'number' || s === state) return;
-    state = s;
-    if (s === 1 && !shown) { // se parar para carregar, o ícone volta: conta de novo
-      clean = false;
-      clearTimeout(waiting);
-      waiting = setTimeout(() => { clean = true; if (sharp) reveal(); else waiting = setTimeout(reveal, 7000 - ICON); }, ICON);
-    }
-    if (s === 0) tell('ended');
-  });
-  document.documentElement.append(f);
+/* Toca trailers do YouTube sem som, um por vez e no mesmo player: trocar o vídeo é bem mais rápido que abrir outro.
+   Avisa a página do app: playing, ended ou error. Recebe dela: load <vídeo>, stop, mute e unmute. */
+const query = new URLSearchParams(location.search), LEVELS = ['hd720', 'hd1080', 'hd1440', 'hd2160', 'highres'], tell = m => parent.postMessage(m, '*');
+const f = document.createElement('iframe'), YT = 'https://www.youtube-nocookie.com', START = 2;
+const send = o => f.contentWindow.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...o }), YT), run = (func, ...args) => send({ event: 'command', func, args });
+const good = LEVELS.indexOf(query.get('q')); // só aparece a partir desta qualidade, ou após SHARP com a que houver
+const SHARP = 2500;
+let icon = 4200; // o botão do YouTube fica este tempo no centro; electron/main.js o esconde e avisa com "limpo"
+let on = false, ready = false, fresh = false, state, asking, shown, sharp, clean, waiting, since;
+const reveal = () => { if (on && !shown) { shown = true; tell('playing'); } };
+const VOLUME = 20; // de 0 a 100
+let rising;
+function sound() { // começa em zero e sobe em 1 segundo, sem susto
+  let v = 0;
+  clearInterval(rising);
+  run('setVolume', 0);
+  run('unMute');
+  rising = setInterval(() => { run('setVolume', ++v); if (v >= VOLUME) clearInterval(rising); }, 1000 / VOLUME);
 }
+function load(key) {
+  if (!/^[\w-]{6,20}$/.test(key)) return tell('error');
+  on = true;
+  shown = sharp = clean = false;
+  state = undefined;
+  clearTimeout(waiting);
+  fresh = !ready; // no player já aberto ainda chegam avisos do vídeo anterior
+  if (ready) return run('loadVideoById', key, START);
+  f.src = `${YT}/embed/${key}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&playsinline=1&enablejsapi=1&start=${START}&origin=${encodeURIComponent(location.origin)}`;
+}
+function stop() {
+  on = false;
+  clearTimeout(waiting);
+  clearInterval(rising);
+  if (ready) { run('mute'); run('pauseVideo'); }
+}
+/** Espera o botão sumir, quando não deu para escondê-lo, e a qualidade subir. */
+function wait() {
+  clearTimeout(waiting);
+  const past = Date.now() - since;
+  waiting = setTimeout(() => { clean = true; if (sharp) reveal(); else waiting = setTimeout(reveal, SHARP - (Date.now() - since)); }, Math.max(0, icon - past));
+}
+f.allow = 'autoplay; encrypted-media';
+f.onload = () => { clearInterval(asking); asking = setInterval(send, 100, { event: 'listening' }); };
+addEventListener('message', ev => {
+  if (ev.source === parent) {
+    const [what, key] = String(ev.data).split(' ');
+    if (what === 'load') load(key); else if (what === 'stop') stop(); else if (what === 'unmute') sound(); else if (what === 'mute') { clearInterval(rising); run('mute'); }
+    return;
+  }
+  if (ev.source !== f.contentWindow || ev.origin !== YT) return;
+  if (ev.data === 'limpo') { icon = 0; if (state === 1 && !shown) wait(); return; }
+  let m;
+  try { m = JSON.parse(ev.data); } catch { return; }
+  clearInterval(asking);
+  ready = true;
+  const s = m.event === 'onStateChange' ? m.info : m.info && m.info.playerState;
+  if (!on) { if (s === 1) run('pauseVideo'); return; }
+  if (m.event === 'onError') return tell('error');
+  if (!fresh) { if (s === -1 || s === 3) fresh = true; else return; }
+  if (m.info && 'volume' in m.info) tell('volume ' + (m.info.muted ? 0 : m.info.volume));
+  const level = m.info && m.info.playbackQuality;
+  if (level) { sharp = LEVELS.indexOf(level) >= good; if (sharp && clean) reveal(); }
+  if (typeof s !== 'number' || s === state) return;
+  state = s;
+  if (!shown) { // se parar para carregar, conta de novo
+    clean = false;
+    clearTimeout(waiting);
+    if (s === 1) { since = Date.now(); wait(); }
+  }
+  if (s === 0) tell('ended');
+});
+document.documentElement.append(f);
+load(query.get('v') || '');
 </script>
