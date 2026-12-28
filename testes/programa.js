@@ -6,7 +6,7 @@ const bad = [], T0 = Date.now(); let total = 0, proc;
 async function start() {
   try { fs.unlinkSync(path.join(data, 'DevToolsActivePort')); } catch {}
   const port = 9300 + Math.floor(Math.random() * 500);
-  proc = spawn(exe, [...(process.argv[2] ? [] : [root]), '--remote-debugging-port=' + port, '--mute-audio'], { stdio: 'ignore', env: { ...process.env, CATALOGO_DADOS: data } });
+  proc = spawn(exe, [...(process.argv[2] ? [] : [root]), '--remote-debugging-port=' + port, '--mute-audio', '--disable-features=CalculateNativeWinOcclusion'], { stdio: 'ignore', env: { ...process.env, CATALOGO_DADOS: data } });
   let t; for (let i = 0; i < 100 && !t; i++) { await sleep(150); try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page' && /index\.html/.test(x.url)); } catch {} }
   if (!t) throw new Error('o programa não abriu');
   const ws = new WebSocket(t.webSocketDebuggerUrl), w = new Map(); let n = 0;

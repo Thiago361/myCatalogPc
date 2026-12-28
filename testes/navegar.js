@@ -159,6 +159,7 @@ const cenarios = {
       await t.wait("typeof stack!=='undefined'&&stack.length&&" + H, 'destaque'); first.add(await name());
     }
     t.n++; if (first.size < 3) t.fails.push('o destaque repetiu: ' + [...first]);
+    await t.js("Previa.key=function(){return 'abcdefghijk'}"); // nem todo título em alta tem vídeo
     await t.js(`Previa.url='${fake.replace('player-falso.html', '')}falso-'`);
     await t.check("document.querySelectorAll('.dots button').length===6&&document.querySelector('.hero .meta').children.length>=4&&document.querySelectorAll('.hero .acts button').length===3", 'dados e botões');
     let a = await name(); await t.click("document.querySelector('.ctl [title=Próximo]')"); await t.wait(`${H}.textContent!==${JSON.stringify(a)}`, 'seta avança', 3000);

@@ -21,6 +21,15 @@ jobs:
       - shell: bash
         run: for f in electron/*.js pc/*.js testes/*.js; do node --check "$f"; done
       - run: npm version 1.1.${{ github.run_number }} --no-git-tag-version
-      - run: npx electron-builder --win --publish always
+      - run: npx electron-builder --win --publish never
+      # rascunho primeiro: a versão só aparece para os apps com todos os arquivos no lugar
+      - shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: v1.1.${{ github.run_number }}
+        run: |
+          cd instalador
+          grep -q "version: ${TAG#v}" latest.yml
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "${TAG#v}" --notes "$(git log -1 --format=%s)" --draft
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" Meu-Catalogo-Instalador.exe Meu-Catalogo-Instalador.exe.blockmap latest.yml
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
