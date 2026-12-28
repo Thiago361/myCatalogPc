@@ -1,0 +1,61 @@
+{
+  "name": "catalogo-pc",
+  "version": "1.0.1",
+  "private": true,
+  "description": "Catálogo de filmes, séries e animes para o computador",
+  "scripts": {
+    "iniciar": "electron .",
+    "testar": "node testes/navegar.js",
+    "testar-programa": "node testes/programa.js",
+    "instalador": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "Meu Catálogo",
+  "author": "Meu Catálogo",
+  "main": "electron/main.js",
+  "build": {
+    "appId": "br.pessoal.catalogo.pc",
+    "productName": "Meu Catálogo",
+    "files": [
+      "electron/**",
+      "pc/**",
+      "recursos/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "instalador"
+    },
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "recursos/icon.png"
+    },
+    "nsis": {
+      "artifactName": "Meu-Catalogo-Instalador.${ext}",
+      "shortcutName": "Meu Catálogo",
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Thiago361",
+      "repo": "myCatalogPc",
+      "releaseType": "release"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Thiago361/myCatalogPc.git"
+  }
+}

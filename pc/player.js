@@ -1,0 +1,127 @@
+/* Player: ocupa a janela inteira em qualquer tamanho, com uma barra fina que some na tela cheia. */
+function play(from) {
+  if (!(from.season !== undefined ? CONFIG.tv : CONFIG.movie)) { // cada pessoa indica o seu
+    settings(false);
+    toast('Para assistir, indique o endereço do seu player.');
+    return;
+  }
+  const item = { ...from }, tv = item.season !== undefined, COUNT = 10, IN_A_ROW = 4;
+  let frame, episodes = [], following = null, offered = false, card = null, left = 0, alone = 0, last = Date.now(), ticks = 0;
+  item.played = item.played || 0;
+  item.done = false;
+  delete item.next;
+
+  const what = h('div.what'), side = h('aside.side', { hidden: true }), stage = h('div.stage', {}, side);
+  const text = (ic, label, fn) => h('button.text', { title: label, 'aria-label': label, onclick: fn }, icon(ic), h('span', {}, label));
+  const next = text('skip', 'Próximo episódio', () => { if (following) change(following); }), list = text('list', 'Episódios', () => { side.hidden = !side.hidden; list.classList.toggle('on', !side.hidden); });
+  const full = text('full', 'Tela cheia', toggleFull);
+  full.classList.add('full');
+  const bar = h('div.pbar', {}, h('button.icon', { title: 'Voltar', 'aria-label': 'Voltar', onclick: back }, icon('back')), what, tv && next, tv && list, full);
+  const el = h('div.view.player', {}, h('div.edge'), bar, stage);
+  const url = () => tv ? CONFIG.tv.replace('{id}', item.id).replace('{season}', item.season).replace('{episode}', item.episode) : CONFIG.movie.replace('{id}', item.id);
+
+  function load() {
+    if (frame) frame.remove();
+    frame = h('iframe', { allow: 'autoplay *; fullscreen *; encrypted-media *; picture-in-picture *', title: 'Player' });
+    frame.src = url();
+    stage.prepend(frame);
+    label();
+  }
+  function label(name) { what.replaceChildren(h('b', {}, titleOf(item)), tv ? h('span', {}, `T${item.season} E${item.episode}${name ? ' · ' + name : ''}`) : ''); }
+  function save() {
+    item.done = item.done || item.minutes > 0 && item.played >= item.minutes * 51000; // 85%
+    item.following = tv && following ? { season: following.season_number, episode: following.episode_number } : null;
+    Store.add('watching', item);
+  }
+
+  /** Lista da temporada, duração e o próximo episódio já lançado, nesta ou na seguinte. */
+  async function find() {
+    const s = item.season, n = item.episode, same = () => item.season === s && item.episode === n;
+    following = null;
+    next.disabled = true;
+    try {
+      const json = await api(`tv/${item.id}/season/${s}`, { append_to_response: 'aggregate_credits' });
+      if (!same()) return;
+      episodes = json.episodes || [];
+      const here = episodes.find(e => e.episode_number === n), after = episodes.filter(e => e.episode_number > n).sort((a, b) => a.episode_number - b.episode_number);
+      if (here) { item.minutes = here.runtime || 0; label(here.name); }
+      draw(s, episodes);
+      following = after.find(aired) || null;
+      if (!after.length && s > 0) { // especiais não emendam na temporada 1
+        const e = ((await api(`tv/${item.id}/season/${s + 1}`, { append_to_response: 'aggregate_credits' }).catch(() => ({}))).episodes || [])[0];
+        if (same() && e && aired(e)) following = e;
+      }
+      if (same()) next.disabled = !following;
+    } catch { /* sem a lista, o vídeo continua */ }
+  }
+  async function draw(s, l) {
+    const d = await api('tv/' + item.id, DETAIL(true)).catch(() => ({})), seen = Store.seen(item.id);
+    const all = (d.seasons || []).filter(x => x.episode_count > 0).map(x => [x.season_number, x.season_number ? 'Temporada ' + x.season_number : 'Especiais']);
+    side.replaceChildren(all.length > 1 ? pick('Temporada', all, s, v => api(`tv/${item.id}/season/${v}`, { append_to_response: 'aggregate_credits' }).then(j => draw(v, j.episodes || [])).catch(e => toast(e.message))) : '',
+      ...l.map(e => {
+        const on = s === item.season && e.episode_number === item.episode, b = h('button.ep', { disabled: !aired(e), onclick: () => { if (!on) change(e); } }, h('i', {}, e.episode_number), e.name);
+        b.classList.toggle('on', on);
+        b.classList.toggle('seen', !on && seen.includes(`${s}:${e.episode_number}`));
+        return b;
+      }));
+    const on = side.querySelector('.on');
+    if (on && !side.hidden) on.scrollIntoView({ block: 'nearest' });
+  }
+  function change(e, auto) {
+    drop();
+    alone = auto ? alone + 1 : 0;
+    save();
+    Object.assign(item, { season: e.season_number, episode: e.episode_number, played: 0, done: false, minutes: e.runtime || 0 });
+    offered = false;
+    following = null;
+    Store.add('watching', { ...item, following: null });
+    load();
+    find();
+  }
+
+  /** O player avisa, por postMessage, que o vídeo acabou. */
+  function message(ev) {
+    if (!tv || ev.source !== frame.contentWindow || offered) return;
+    let m = ev.data;
+    if (typeof m === 'string') try { m = JSON.parse(m); } catch { /* texto simples */ }
+    m = m || {};
+    const i = m.data || {};
+    if ([m, m.event, m.type, m.name, m.action, i.event, i.type].some(s => typeof s === 'string' && /^((video|player|media)[ :_.-]?)?(ended|completed?|finish(ed)?)$/i.test(s))) { item.done = true; offer(); }
+  }
+  function offer() {
+    if (card || !following) return;
+    offered = true;
+    left = alone < IN_A_ROW ? COUNT : 0; // depois de vários seguidos sem ninguém mexer, espera o clique
+    card = h('div.offer', {}, h('span.muted'), h('b', {}, `T${following.season_number} E${following.episode_number} · ${following.name}`),
+      h('div.acts', {}, h('button.btn.main', { onclick: () => change(following) }, icon('play', true), 'Assistir agora'), h('button.btn', { onclick: drop }, 'Cancelar')));
+    count();
+    el.append(card);
+  }
+  function count() { card.firstChild.textContent = left > 0 ? `Próximo episódio em ${left}` : 'Continuar assistindo?'; }
+  function drop() { if (card) card.remove(); card = null; }
+  function tick() {
+    const t = Date.now(), step = t - last;
+    last = t;
+    if (card) { if (left > 0 && --left === 0) change(following, true); else count(); return; }
+    item.played += Math.min(step, 2000);
+    if (++ticks % 30 === 0) save(); // se a janela for fechada, perde no máximo meio minuto
+  }
+
+  addEventListener('message', message);
+  addEventListener('pagehide', save);
+  const timer = setInterval(tick, 1000);
+  load();
+  save();
+  if (tv) find(); else if (!item.minutes) api('movie/' + item.id, DETAIL(false)).then(d => { item.minutes = d.runtime || 0; }).catch(() => {});
+  go({
+    name: 'player', title: titleOf(item), el, full: true,
+    close() {
+      clearInterval(timer);
+      removeEventListener('message', message);
+      removeEventListener('pagehide', save);
+      if (isFull()) toggleFull();
+      save();
+      frame.remove();
+    }
+  });
+}

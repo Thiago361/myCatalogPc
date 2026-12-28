@@ -1,0 +1,26 @@
+# A cada commit na main: testa a sintaxe, gera o instalador e publica uma versão. Os apps instalados se atualizam por ela.
+name: Publicar
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+concurrency: publicar
+permissions:
+  contents: write
+jobs:
+  instalador:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - shell: bash
+        run: for f in electron/*.js pc/*.js testes/*.js; do node --check "$f"; done
+      - run: npm version 1.1.${{ github.run_number }} --no-git-tag-version
+      - run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
