@@ -1,65 +1,60 @@
+<div align="center">
+
+<img src="recursos/icon.png" width="72" alt="">
+
 # Meu Catálogo
 
-Catálogo de filmes, séries e animes para Windows, com dados do TMDB.
+Filmes, séries e animes em um app leve e minimalista para Windows.
+
+<a href="https://github.com/Thiago361/myCatalogPc/releases/latest/download/Meu-Catalogo-Instalador.exe"><img src="docs/baixar.svg" height="34" alt="Baixar para Windows"></a>
+
+<br>
+
+<img src="docs/inicio.webp" alt="Tela de início, com um título em destaque e a fila Continue assistindo">
+
+</div>
+
+## O que ele faz
+
+- **Início com trailers:** seis títulos em alta a cada abertura, com prévia tocando no fundo.
+- **Continue de onde parou:** o app lembra a temporada, o episódio e o que você já viu.
+- **Encontre rápido:** busca, favoritos e filtros por gênero, época e popularidade.
+- **Do tamanho que você quiser:** a tela se ajusta a qualquer janela.
+- **Sempre atualizado:** as versões novas são baixadas sozinhas.
 
 <p align="center">
-  <a href="https://github.com/Thiago361/myCatalogPc/releases/latest/download/Meu-Catalogo-Instalador.exe"><img src="recursos/baixar.svg" alt="Baixar para Windows" width="300"></a>
+  <img src="docs/explorar.webp" width="49%" alt="Tela Explorar, com filtros e capas">
+  <img src="docs/serie.webp" width="49%" alt="Página de uma série, com os episódios assistidos marcados">
 </p>
 
-## Instalar
+## Como começar
 
-Clique no botão, abra o arquivo baixado e pronto: o atalho aparece na Área de Trabalho. O instalador não é assinado; se o Windows avisar, clique em **Mais informações > Executar assim mesmo**. Depois disso, o app se atualiza sozinho.
+1. **Baixe e abra** o instalador. O atalho aparece na Área de Trabalho.
+2. **Cole sua chave do TMDB**, gratuita, criada em [themoviedb.org](https://www.themoviedb.org/settings/api). Use o "Token de leitura da API".
+3. **Informe seu player**, se tiver um. O app não traz nenhum.
 
-Na primeira vez, o app pede:
+> [!NOTE]
+> O instalador não é assinado. Se o Windows avisar, clique em **Mais informações** e em **Executar assim mesmo**.
 
-- **Chave do TMDB**: gratuita, em <https://www.themoviedb.org/settings/api>. Use o "Token de leitura da API".
-- **Player** (opcional): o endereço do seu player, com `{id}`, `{season}` e `{episode}`. O app não traz nenhum.
+Sua chave e seu histórico ficam só no seu computador.
 
-Esses dados ficam só no computador, em `%APPDATA%\Meu Catalogo`.
+<details>
+<summary><b>Atalhos do teclado</b></summary>
+<br>
 
-## Desenvolver
-
-```powershell
-npm install
-npm run iniciar      # abre o app
-npm run instalador   # gera instalador/
-```
-
-`electron/` cuida da janela, da configuração e da página da prévia; as telas ficam em `pc/`. Nenhuma chave entra no código nem no instalador.
-
-This product uses the TMDB API but is not endorsed or certified by TMDB.
-
-## Versões
-
-Cada commit na `main` gera e publica uma versão nova (`.github/workflows/publicar.yml`), exceto quando só muda a documentação. O app procura atualizações ao abrir e a cada 3 horas, baixa em segundo plano e instala ao fechar ou em **Reiniciar**.
-
-## Atalhos
-
-| Tecla ou mouse | O que faz |
+| Tecla | O que faz |
 |---|---|
-| Esc, Backspace, Alt+← ou o botão voltar do mouse | Volta |
-| `/` ou Ctrl+K | Busca |
-| ← e → no Início | Troca o destaque |
-| F11 | No player, vídeo em tela cheia |
+| <kbd>Esc</kbd>, <kbd>Backspace</kbd> ou <kbd>Alt</kbd> + <kbd>←</kbd> | Volta |
+| <kbd>/</kbd> ou <kbd>Ctrl</kbd> + <kbd>K</kbd> | Abre a busca |
+| <kbd>←</kbd> <kbd>→</kbd> | Troca o destaque do Início |
+| <kbd>F11</kbd> | Vídeo em tela cheia, no player |
 
 Com o foco dentro do vídeo, as teclas vão para o player; use o Voltar da barra.
 
-## Janela
+</details>
 
-Minimizar, maximizar, restaurar e arrastar as bordas são os do Windows. O ícone de monitor oferece formatos e tamanhos prontos e abre **Conta e player**. O app reabre com o último tamanho e posição.
+<br>
 
-## Destaque do Início
+<p align="center"><a href="docs/desenvolvimento.md">Desenvolvimento</a> · <a href="https://github.com/Thiago361/myCatalogPc/releases">Versões</a></p>
 
-`pc/destaque.js` sorteia seis títulos em alta, alternando filme e série, com gêneros variados e sem os das últimas aberturas. As setas do teclado também navegam.
-
-Depois de 1,5 segundo no mesmo título, o trailer carrega escondido, até sumir o ícone que o YouTube põe no centro. Então toca até 45 segundos do trailer, sem som; com o som ligado, vai até o fim. O vídeo só aparece quando chega a 1080p, ou após 7 segundos com a qualidade que houver. Só existe um vídeo por vez, criado na hora e removido ao trocar de título, rolar a página ou sair do Início. Os vídeos vêm do TMDB, que aponta para o YouTube. Eles não são adiantados e podem ser desligados no ícone de monitor.
-
-O YouTube recusa tocar em arquivo local, então o programa serve a página da prévia em um endereço `localhost`, visível só neste computador.
-
-## Cache
-
-As respostas do TMDB ficam guardadas por até 7 dias e são renovadas por trás depois de 1 hora. As capas usam o cache do navegador, de até 1 GB. Tudo fica em `%APPDATA%\Meu Catalogo`.
-
-## Testes
-
-`npm run testar` usa mouse e teclado nas telas, dentro do Chrome. `npm run testar-programa` testa o programa em Electron, com um trailer real; com o caminho de um `.exe`, testa o empacotado. Os dois usam a chave já cadastrada no programa deste computador.
+<p align="center"><sub>This product uses the TMDB API but is not endorsed or certified by TMDB.</sub></p>

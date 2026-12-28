@@ -3,7 +3,7 @@ name: Publicar
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', 'docs/**']
 concurrency: publicar
 permissions:
   contents: write
