@@ -1,8 +1,4 @@
 /* Player: ocupa a janela inteira em qualquer tamanho, com uma barra fina que some na tela cheia. */
-/** Teclas apertadas com o foco no vídeo. */
-function playerKey(key) {
-  if (now().name === 'player' && (key === 'F11' || key === 'Escape' && document.fullscreenElement === document.documentElement)) toggleFull();
-}
 /* Com mais de um player, a pessoa escolhe na primeira vez de cada título; os episódios seguintes usam o mesmo. */
 const Escolha = {
   key: o => (o.season !== undefined ? 'tv' : 'movie') + o.id,

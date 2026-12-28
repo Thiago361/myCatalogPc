@@ -5,7 +5,7 @@ const app = pathToFileURL(path.join(__dirname, '..', 'pc', 'index.html')).href, 
 const chrome = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(p => p && fs.existsSync(p));
 // a chave é a deste computador, já cadastrada no programa
 const saved = JSON.parse(fs.readFileSync(path.join(process.env.APPDATA, 'Meu Catalogo', 'config.json'), 'utf8'));
-const desktop = `window.desktop={config:${JSON.stringify({ token: saved.token, players: [{ id: 'p1', nome: 'Player 1', movie: fake + '?id={id}', tv: fake + '?s={season}&e={episode}&id={id}' }] })},preview:'',dados:null,imported(){},save(c){window.salvo=c},resize(){},versao:'0',onUpdate(f){window.novaVersao=f},lookUpdate(){window.procurou=(window.procurou||0)+1},update(){window.reiniciou=true}}`;
+const desktop = `window.desktop={config:${JSON.stringify({ token: saved.token, players: [{ id: 'p1', nome: 'Player 1', movie: fake + '?id={id}', tv: fake + '?s={season}&e={episode}&id={id}' }] })},preview:'',dados:null,imported(){},save(c){window.salvo=c},resize(){},full(){},onFull(){},versao:'0',onUpdate(f){window.novaVersao=f},lookUpdate(){window.procurou=(window.procurou||0)+1},update(){window.reiniciou=true}}`;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'catalogo-pc-')), sleep = ms => new Promise(r => setTimeout(r, ms));
 const VK = { Escape: 27, Enter: 13, Backspace: 8, '/': 191, ArrowDown: 40 };
 let ws, seq = 0;

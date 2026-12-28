@@ -1,4 +1,5 @@
 node_modules/
 instalador/
 testes/*.png
+testes/*.txt
 .env

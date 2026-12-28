@@ -5,8 +5,8 @@ const Janela = {
   set: o => Store.write('janela', { ...Janela.get(), ...o })
 };
 /* Tela cheia: só no player, para o vídeo. Esc sai, como em qualquer site de vídeo. */
-const isFull = () => !!document.fullscreenElement;
-const toggleFull = () => (isFull() ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});
+let filled = false;
+const isFull = () => filled, toggleFull = () => desktop.full(!filled);
 
 /** O maior retângulo do formato que cabe no monitor, reduzido à porcentagem escolhida. */
 function windowSize(shape, pct) {
@@ -78,8 +78,9 @@ function updateReady() {
 function startWindow() {
   desktop.onUpdate(updateChanged);
   addEventListener('resize', () => { if (popup && popup.el.redraw && !popup.el.matches(':active')) popup.el.redraw(); });
-  document.addEventListener('fullscreenchange', () => {
-    document.documentElement.classList.toggle('fs', isFull());
+  desktop.onFull(on => {
+    filled = on;
+    document.documentElement.classList.toggle('fs', on);
     for (const b of document.querySelectorAll('.pbar .full')) { b.title = b.lastChild.textContent = isFull() ? 'Sair da tela cheia' : 'Tela cheia'; b.setAttribute('aria-label', b.title); }
   });
 }

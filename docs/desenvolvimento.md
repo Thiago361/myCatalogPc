@@ -22,7 +22,7 @@ O YouTube recusa tocar em arquivo local, então o programa serve a página da pr
 
 ## Player
 
-O endereço cadastrado abre em uma `<webview>`, dentro da janela. Ela só aceita `https`, não abre outras janelas e não tem acesso ao programa. `electron/aviso.js` roda ao lado da página e avisa quando o vídeo acaba, para oferecer o próximo episódio; `electron/main.js` repassa Esc e F11, que com o foco no vídeo não chegariam às telas. Fora do Electron, como nos testes, é um iframe.
+O endereço cadastrado abre em uma `<webview>`, dentro da janela. Ela só aceita `https`, não abre outras janelas e não tem acesso ao programa. `electron/aviso.js` roda ao lado da página e avisa quando o vídeo acaba, para oferecer o próximo episódio. A tela cheia é sempre a da janela, controlada por `full()` em `electron/main.js`: o botão do app, o do player, Esc e F11 passam por ela (teste: `testes/tela-cheia.js`). Fora do Electron, como nos testes, é um iframe.
 
 Pode haver vários players, em `players` no `config.json`. Quando mais de um serve, `pc/player.js` pergunta na primeira vez e guarda a escolha por título, em `escolhas`; os próximos episódios usam o mesmo.
 

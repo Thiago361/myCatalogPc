@@ -9,5 +9,7 @@ contextBridge.exposeInMainWorld('desktop', {
   update: () => ipcRenderer.send('atualizar'),
   imported: () => ipcRenderer.send('importado'),
   save: c => ipcRenderer.invoke('config', c),
+  full: on => ipcRenderer.send('tela-cheia', on),
+  onFull: fn => ipcRenderer.on('tela-cheia', (ev, on) => fn(on)),
   resize: (w, h) => ipcRenderer.send('tamanho', w, h)
 });

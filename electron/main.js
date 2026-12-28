@@ -28,7 +28,13 @@ function config() {
   return { ...c, padrao: { movie: base.movie, tv: base.tv } };
 }
 
-let win, preview = '';
+let win, video, preview = '';
+/** Uma tela cheia só, a da janela: vale igual para o botão do app, o do player, Esc e F11. */
+function full(on) {
+  if (!win || win.isDestroyed()) return;
+  if (win.isFullScreen() !== on) win.setFullScreen(on);
+  if (!on && video && !video.isDestroyed()) video.executeJavaScript('document.fullscreenElement && document.exitFullscreen(), 0').catch(() => {});
+}
 function open() {
   const area = screen.getPrimaryDisplay().workArea, old = read('janela.json', null);
   const w = Math.round(Math.min(area.width, area.height * 1.6) * .75), size = { width: w, height: Math.round(w / 1.6) };
@@ -40,6 +46,7 @@ function open() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: true }
   });
   if (old && old.max) win.maximize();
+  for (const [what, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(what, () => win.webContents.send('tela-cheia', on));
   win.once('ready-to-show', () => win.show());
   let timer;
   const keep = () => { if (!win.isDestroyed() && !win.isFullScreen() && !win.isMinimized()) write('janela.json', { ...win.getNormalBounds(), max: win.isMaximized() }); };
@@ -57,11 +64,13 @@ function open() {
     if (!/^https:\/\//i.test(params.src)) ev.preventDefault();
   });
   win.webContents.on('did-attach-webview', (ev, guest) => {
+    video = guest;
+    guest.on('enter-html-full-screen', () => { if (guest === video) full(true); });
+    guest.on('leave-html-full-screen', () => { if (guest === video) full(false); });
     guest.setWindowOpenHandler(() => ({ action: 'deny' }));
     guest.on('before-input-event', (e, key) => { // com o foco no vídeo, as teclas não chegam às telas
       if (key.type !== 'keyDown' || key.isAutoRepeat || !['F11', 'Escape'].includes(key.key)) return;
-      win.webContents.executeJavaScript(`playerKey(${JSON.stringify(key.key)})`, true).catch(() => {});
-      if (key.key === 'F11') e.preventDefault();
+      if (key.key === 'F11') { e.preventDefault(); full(!win.isFullScreen()); } else if (win.isFullScreen()) full(false);
     });
   });
   win.loadURL(home);
@@ -87,6 +96,7 @@ const ours = ev => win && ev.sender === win.webContents && ev.senderFrame === wi
 ipcMain.on('inicio', ev => { ev.returnValue = ours(ev) ? { config: config(), versao: app.getVersion(), preview, dados: read('importar.json', null) } : null; });
 ipcMain.on('importado', ev => { if (ours(ev)) try { fs.renameSync(file('importar.json'), file('importado.json')); } catch { /* já foi */ } });
 ipcMain.handle('config', (ev, c) => { if (!ours(ev)) return null; write('config.json', clean(c)); return true; });
+ipcMain.on('tela-cheia', (ev, on) => { if (ours(ev)) full(!!on); });
 ipcMain.on('tamanho', (ev, w, h) => {
   if (!ours(ev) || !(w > 0 && h > 0)) return;
   if (win.isMaximized()) win.unmaximize();

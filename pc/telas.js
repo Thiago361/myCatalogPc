@@ -415,8 +415,8 @@ function start() {
 
   document.addEventListener('keydown', ev => {
     const typing = ev.target.matches && ev.target.matches('input');
-    if (ev.key === 'F11') { ev.preventDefault(); if (now().name === 'player') toggleFull(); }
-    else if (ev.key === 'Escape') { ev.preventDefault(); back(); }
+    if (ev.key === 'F11') { ev.preventDefault(); if (isFull() || now().name === 'player') toggleFull(); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); if (isFull()) toggleFull(); else back(); }
     else if (ev.altKey && ev.key === 'ArrowLeft' || ev.key === 'Backspace' && !typing) { ev.preventDefault(); back(); }
     else if ((ev.key === '/' && !typing || ev.ctrlKey && ev.key.toLowerCase() === 'k') && !header.hidden) { ev.preventDefault(); input.focus(); input.select(); }
   });
