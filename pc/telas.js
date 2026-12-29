@@ -159,7 +159,6 @@ function watching() {
     const seen = watched(o.type, o.id), at = o.done && o.following || o, pct = o.done ? 0 : progress(o), pic = h('div.pic');
     const c = press(h('div.card.wide', { title: titleOf(o) }, pic, h('div.name', {}, titleOf(o)),
       h('div.sub', {}, (o.type === 'movie' ? 'Filme' : o.done && !o.following && o.next ? o.next : `T${at.season} · E${at.episode}`) + (seen ? ' · Assistido' : ''))), () => resume(o));
-    const mark = () => { const b = corner('check', seen ? 'Tirar dos assistidos' : 'Marcar como assistido', false, () => { toggleWatched(o.type, o); s.refresh(); }); b.classList.add('two'); b.classList.toggle('on', seen); return b; };
     const draw = path => pic.replaceChildren(...[img('w500', path || o.poster_path), h('div.go', {}, icon('play', true)),
       corner('close', 'Remover de Continue assistindo', false, () => { Store.remove('watching', o.type, o.id); s.refresh(); }),
       mark(),
