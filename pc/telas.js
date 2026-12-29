@@ -155,18 +155,39 @@ function resume(o) {
 function watching() {
   const s = rail('Continue assistindo');
   s.classList.add('watching');
+
   s.refresh = () => s.fill(Store.list('watching').map(o => {
-    const seen = watched(o.type, o.id), at = o.done && o.following || o, pct = o.done ? 0 : progress(o), pic = h('div.pic');
-    const c = press(h('div.card.wide', { title: titleOf(o) }, pic, h('div.name', {}, titleOf(o)),
-      h('div.sub', {}, (o.type === 'movie' ? 'Filme' : o.done && !o.following && o.next ? o.next : `T${at.season} · E${at.episode}`) + (seen ? ' · Assistido' : ''))), () => resume(o));
-    const draw = path => pic.replaceChildren(...[img('w500', path || o.poster_path), h('div.go', {}, icon('play', true)),
-      corner('close', 'Remover de Continue assistindo', false, () => { Store.remove('watching', o.type, o.id); s.refresh(); }),
-      mark(),
-      pct > 0 && h('div.bar', {}, h('i', { style: `width:${pct}%` }))].filter(Boolean));
+    const seen = watched(o.type, o.id),
+      at = o.done && o.following || o,
+      pct = o.done ? 0 : progress(o),
+      pic = h('div.pic');
+
+    const c = press(h('div.card.wide', { title: titleOf(o) },
+      pic,
+      h('div.name', {}, titleOf(o)),
+      h('div.sub', {}, (o.type === 'movie' ? 'Filme' : o.done && !o.following && o.next ? o.next : `T${at.season} · E${at.episode}`) + (seen ? ' · Assistido' : ''))
+    ), () => resume(o));
+
+    const draw = path => pic.replaceChildren(...[
+      img('w500', path || o.poster_path),
+      h('div.go', {}, icon('play', true)),
+      corner('close', 'Remover de Continue assistindo', false, () => {
+        Store.remove('watching', o.type, o.id);
+        s.refresh();
+      }),
+      pct > 0 && h('div.bar', {}, h('i', { style: `width:${pct}%` }))
+    ].filter(Boolean));
+
     draw(o.backdrop_path);
-    if (o.backdrop_path === undefined) api(o.type + '/' + o.id, DETAIL(o.type === 'tv')).then(d => draw(d.backdrop_path)).catch(() => {});
+
+    if (o.backdrop_path === undefined)
+      api(o.type + '/' + o.id, DETAIL(o.type === 'tv'))
+        .then(d => draw(d.backdrop_path))
+        .catch(() => {});
+
     return c;
   }));
+
   return s;
 }
 const page = (name, title, ...kids) => ({ name, title, keep: true, el: h('div.view', {}, ...kids) });
